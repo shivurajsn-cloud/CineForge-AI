@@ -53,6 +53,8 @@ class GenerationRequest(BaseModel):
 @app.post('/api/generate')
 def generate(request: GenerationRequest):
     with engine_request_lock:
+        if request.model == 'auto':
+            return auto_generate(request.prompt)
         return submit_generation(request.model, request.prompt)
 
 from video_outputs import video_outputs
@@ -97,3 +99,5 @@ from model_readiness import weight_inventory
 @app.get('/api/models/{model}/weights')
 def model_weights(model: str):
     return weight_inventory(model)
+
+from auto_generation import auto_generate
