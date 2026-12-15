@@ -50,3 +50,9 @@ class GenerationRequest(BaseModel):
 @app.post('/api/generate')
 def generate(request: GenerationRequest):
     return submit_generation(request.model, request.prompt)
+
+from video_outputs import video_outputs
+
+@app.get('/api/comfyui/jobs/{job_id}/outputs')
+def comfy_outputs(job_id: str):
+    return video_outputs(job_id)
