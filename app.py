@@ -101,3 +101,9 @@ def model_weights(model: str):
     return weight_inventory(model)
 
 from auto_generation import auto_generate
+
+from gpu_provider import provider_status
+
+@app.get('/api/gpu/provider')
+def gpu_provider_route():
+    return provider_status()
