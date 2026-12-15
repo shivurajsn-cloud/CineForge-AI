@@ -151,3 +151,16 @@ from credit_selection import selection_plan
 @app.get('/api/credits/selection')
 def credit_selection_route():
     return selection_plan(credit_status()["providers"])
+
+from free_fallback import fallback_plan, fallback_generate
+
+@app.get('/api/gpu/fallback')
+def gpu_fallback_plan():
+    return fallback_plan()
+
+@app.post('/api/gpu/fallback')
+def gpu_fallback_generate(request: GenerationRequest):
+    if request.model != "auto":
+        return {"status": "blocked", "reason": "auto_model_required"}
+    with engine_request_lock:
+        return fallback_generate(request.prompt)
