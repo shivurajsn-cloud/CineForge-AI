@@ -55,6 +55,9 @@ def generate(request: GenerationRequest):
     if not generation_allowed(request.model):
         return {'status': 'blocked', 'reason': 'free_only_policy'}
     with engine_request_lock:
+        plan = fallback_plan()
+        if plan['status'] != 'local_candidate':
+            return plan
         if request.model == 'auto':
             return auto_generate(request.prompt)
         return submit_generation(request.model, request.prompt)
