@@ -74,3 +74,9 @@ from memory_manager import release_memory
 @app.post('/api/gpu/release')
 def release_gpu_memory():
     return release_memory()
+
+from model_selector import recommend_model
+
+@app.get('/api/models/recommend')
+def model_recommendation():
+    return recommend_model()
