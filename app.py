@@ -85,3 +85,9 @@ from model_selector import recommend_model
 @app.get('/api/models/recommend')
 def model_recommendation():
     return recommend_model()
+
+from model_readiness import model_readiness
+
+@app.get('/api/models/{model}/readiness')
+def readiness(model: str):
+    return model_readiness(model)
