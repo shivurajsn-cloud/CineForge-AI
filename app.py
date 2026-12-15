@@ -68,3 +68,9 @@ from gpu_manager import gpu_plan
 @app.get('/api/gpu/plan')
 def gpu_plan_route():
     return gpu_plan()
+
+from memory_manager import release_memory
+
+@app.post('/api/gpu/release')
+def release_gpu_memory():
+    return release_memory()
