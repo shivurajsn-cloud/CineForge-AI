@@ -25,3 +25,17 @@ from comfy_client import connection_status
 @app.get('/api/comfyui/health')
 def comfyui_health():
     return connection_status()
+
+from workflow_manager import runtime_info, available_nodes, job_status
+
+@app.get('/api/comfyui/runtime')
+def comfy_runtime():
+    return runtime_info()
+
+@app.get('/api/comfyui/nodes')
+def comfy_nodes():
+    return available_nodes()
+
+@app.get('/api/comfyui/jobs/{job_id}')
+def comfy_job(job_id: str):
+    return job_status(job_id)
