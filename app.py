@@ -1,4 +1,7 @@
 from pathlib import Path
+from threading import Lock
+
+engine_request_lock = Lock()
 from fastapi.responses import FileResponse
 from fastapi import FastAPI
 
@@ -49,7 +52,8 @@ class GenerationRequest(BaseModel):
 
 @app.post('/api/generate')
 def generate(request: GenerationRequest):
-    return submit_generation(request.model, request.prompt)
+    with engine_request_lock:
+        return submit_generation(request.model, request.prompt)
 
 from video_outputs import video_outputs
 
@@ -73,7 +77,8 @@ from memory_manager import release_memory
 
 @app.post('/api/gpu/release')
 def release_gpu_memory():
-    return release_memory()
+    with engine_request_lock:
+        return release_memory()
 
 from model_selector import recommend_model
 
