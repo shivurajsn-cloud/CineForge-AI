@@ -125,3 +125,9 @@ from credit_scanner import scan_credit_policies
 @app.get('/api/credits/scan')
 def credit_scan():
     return scan_credit_policies()
+
+from credit_claim import claim_preflight
+
+@app.get('/api/credits/claim-preflight/{provider}')
+def credit_claim_preflight(provider: str):
+    return claim_preflight(provider)
