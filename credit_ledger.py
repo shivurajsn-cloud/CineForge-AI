@@ -21,3 +21,22 @@ def reserve_claim(database, provider, account_id, offer_period):
                 "INSERT OR IGNORE INTO claim_reservations (provider, account_id, offer_period) VALUES (?, ?, ?)",
                 (provider, account_id, offer_period))
             return cursor.rowcount == 1
+
+
+def reservation_history(database, limit=100):
+    """Local diagnostic history; reservations are not successful claims."""
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("Invalid history limit")
+    with closing(sqlite3.connect(database, timeout=10)) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='claim_reservations'"
+        ).fetchone()
+        if not exists:
+            return []
+        rows = conn.execute(
+            "SELECT provider, offer_period, created_at FROM claim_reservations "
+            "ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [{"provider": p, "offer_period": period, "reserved_at_utc": created,
+             "status": "reserved", "collected_credits": None,
+             "collection_verified": False} for p, period, created in rows]
