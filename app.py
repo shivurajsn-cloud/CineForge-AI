@@ -39,3 +39,14 @@ def comfy_nodes():
 @app.get('/api/comfyui/jobs/{job_id}')
 def comfy_job(job_id: str):
     return job_status(job_id)
+
+from pydantic import BaseModel, Field
+from generation_queue import submit_generation
+
+class GenerationRequest(BaseModel):
+    model: str
+    prompt: str = Field(min_length=1, max_length=4000)
+
+@app.post('/api/generate')
+def generate(request: GenerationRequest):
+    return submit_generation(request.model, request.prompt)
