@@ -107,3 +107,9 @@ from gpu_provider import provider_status
 @app.get('/api/gpu/provider')
 def gpu_provider_route():
     return provider_status()
+
+from credit_collector import credit_status
+
+@app.get('/api/credits/status')
+def credits_status_route():
+    return credit_status()
