@@ -19,3 +19,9 @@ def models():
 @app.get('/studio', response_class=FileResponse)
 def studio():
     return FileResponse(Path(__file__).resolve().parent / 'studio.html', media_type='text/html')
+
+from comfy_client import connection_status
+
+@app.get('/api/comfyui/health')
+def comfyui_health():
+    return connection_status()
