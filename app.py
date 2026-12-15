@@ -56,3 +56,9 @@ from video_outputs import video_outputs
 @app.get('/api/comfyui/jobs/{job_id}/outputs')
 def comfy_outputs(job_id: str):
     return video_outputs(job_id)
+
+from video_delivery import deliver_video
+
+@app.get('/api/comfyui/jobs/{job_id}/video/{index}')
+def comfy_video(job_id: str, index: int, download: bool = False):
+    return deliver_video(job_id, index, download)
