@@ -119,3 +119,9 @@ from credit_credentials import credential_status
 @app.get('/api/credits/accounts')
 def credit_accounts():
     return credential_status()
+
+from credit_scanner import scan_credit_policies
+
+@app.get('/api/credits/scan')
+def credit_scan():
+    return scan_credit_policies()
