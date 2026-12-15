@@ -145,3 +145,9 @@ from credit_expiry import expiry_review
 @app.get('/api/credits/expiry')
 def credit_expiry_route():
     return {"providers": expiry_review(credit_status()["providers"]), "live_checked": False}
+
+from credit_selection import selection_plan
+
+@app.get('/api/credits/selection')
+def credit_selection_route():
+    return selection_plan(credit_status()["providers"])
