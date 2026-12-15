@@ -91,3 +91,9 @@ from model_readiness import model_readiness
 @app.get('/api/models/{model}/readiness')
 def readiness(model: str):
     return model_readiness(model)
+
+from model_readiness import weight_inventory
+
+@app.get('/api/models/{model}/weights')
+def model_weights(model: str):
+    return weight_inventory(model)
