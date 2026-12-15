@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CineForge AI</title><style>body{background:#101522;color:#eef;font:16px system-ui;margin:0}main{max-width:680px;margin:auto;padding:24px}label{display:block;margin-top:18px}textarea,select,button{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border-radius:8px;font:inherit}button{background:#3858c9;color:white;border:0}button:disabled{opacity:.6}video{width:100%;margin-top:16px}a{color:#a9c8ff}</style></head><body><main><h1>CineForge AI</h1><p>Open-source video studio · Local prototype</p><p id="connection" role="status">Checking engine…</p><button id="refresh">Check connection</button><label for="prompt">Video prompt</label><textarea id="prompt" rows="5" maxlength="4000" placeholder="Describe your scene"></textarea><label for="model">AI model</label><select id="model"><option value="wan-2.1">Wan 2.1</option><option value="wan-2.2">Wan 2.2</option><option value="framepack">FramePack</option><option value="ltx-video">LTX Video</option></select><p>Duration and aspect ratio are currently determined by the installed workflow.</p><button id="generate" disabled>Generate video</button><p id="status" role="status"></p><section id="outputs"></section></main><script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CineForge AI</title><style>body{background:#101522;color:#eef;font:16px system-ui;margin:0}main{max-width:680px;margin:auto;padding:24px}label{display:block;margin-top:18px}textarea,select,button{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border-radius:8px;font:inherit}button{background:#3858c9;color:white;border:0}button:disabled{opacity:.6}video{width:100%;margin-top:16px}a{color:#a9c8ff}</style></head><body><main><h1>CineForge AI</h1><p>Open-source video studio · Local prototype</p><p id="connection" role="status">Checking engine…</p><button id="refresh">Check connection</button><label for="prompt">Video prompt</label><textarea id="prompt" rows="5" maxlength="4000" placeholder="Describe your scene"></textarea><label for="model">AI model</label><select id="model"><option value="wan-2.1">Wan 2.1</option><option value="wan-2.2">Wan 2.2</option><option value="framepack">FramePack</option><option value="ltx-video">LTX Video</option></select><p>Duration and aspect ratio are currently determined by the installed workflow.</p><button id="generate" disabled>Generate video</button><p id="status" role="status"></p><section id="outputs"></section><section aria-labelledby="credit-heading"><h2 id="credit-heading">Free credit dashboard</h2><p id="credit-summary" role="status">Not checked</p><button id="credit-refresh">Refresh credit status</button><ul id="credit-list"></ul><p id="fallback-status"></p><p>Account balances are unverified until a live account check succeeds. External generation is disabled.</p></section></main><script>
 const el=id=>document.getElementById(id);
 let connected=false,busy=false;
 function sync(){el('generate').disabled=!connected||busy;}
@@ -7,5 +7,25 @@ async function api(path,options){const res=await fetch(path,{...options,signal:A
 async function check(){try{const r=await api('/api/comfyui/health');connected=r.status==='connected';el('connection').textContent='Engine: '+r.status;}catch(e){connected=false;el('connection').textContent='Engine check failed';}sync();}
 el('refresh').onclick=check;
 el('generate').onclick=async()=>{const prompt=el('prompt').value.trim();if(!prompt){el('status').textContent='Enter a prompt first.';return;}busy=true;sync();el('outputs').replaceChildren();try{el('status').textContent='Submitting…';const r=await api('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:el('model').value,prompt})});if(r.status!=='queued'){el('status').textContent=r.status;return;}const base='/api/comfyui/jobs/'+encodeURIComponent(r.job_id);for(let i=0;i<360;i++){el('status').textContent='Waiting for job '+r.job_id;await new Promise(resolve=>setTimeout(resolve,5000));const j=await api(base);if(j.status==='error'){el('status').textContent='Generation failed';return;}if(j.completed||j.status==='success'){const out=await api(base+'/outputs');if(!out.videos?.length){el('status').textContent='No video output found';return;}out.videos.forEach((item,index)=>{const url=base+'/video/'+index;const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=url;const a=document.createElement('a');a.href=url+'?download=true';a.textContent='Download '+item.filename;el('outputs').append(v,a);});el('status').textContent='Video ready';return;}if(!['not_in_history','unknown','running','pending'].includes(j.status)){el('status').textContent='Tracking stopped: '+j.status;return;}}el('status').textContent='Tracking timed out; job may still be running: '+r.job_id;}catch(e){el('status').textContent='Request or tracking failed: '+e.message;}finally{busy=false;sync();}};
+async function refreshCredits(){
+ const list=el('credit-list');list.replaceChildren();
+ el('credit-summary').textContent='Checking stored credit status…';
+ el('fallback-status').textContent='';
+ el('credit-refresh').disabled=true;
+ try {
+ const [status,expiry,policy,fallback]=await Promise.all(['/api/credits/status','/api/credits/expiry','/api/spending-policy','/api/gpu/fallback'].map(path=>api(path)));
+ el('credit-summary').textContent='Mode: '+policy.mode+' · Paid API: '+(policy.paid_api_enabled?'Enabled':'Disabled')+' · Stored registry only';
+ for(const p of status.providers){
+ const item=document.createElement('li');
+ const e=expiry.providers.find(x=>x.id===p.id);
+ item.textContent=p.id+' — Balance: '+(p.free_balance_verified===true&&Number.isInteger(p.balance)?p.balance:'Unverified')+' · Expiry: '+(e?.expiry_status??'unknown');
+ list.append(item);
+ }
+ el('fallback-status').textContent='GPU fallback: '+fallback.status+(fallback.reason?' — '+fallback.reason:'')+' · Runtime cost not independently verified';
+ }catch(e){list.replaceChildren();el('credit-summary').textContent='Credit status unavailable';}
+ finally{el('credit-refresh').disabled=false;}
+}
+el('credit-refresh').onclick=refreshCredits;
 check();
+refreshCredits();
 </script></body></html>
