@@ -52,6 +52,8 @@ class GenerationRequest(BaseModel):
 
 @app.post('/api/generate')
 def generate(request: GenerationRequest):
+    if not generation_allowed(request.model):
+        return {'status': 'blocked', 'reason': 'free_only_policy'}
     with engine_request_lock:
         if request.model == 'auto':
             return auto_generate(request.prompt)
@@ -131,3 +133,9 @@ from credit_claim import claim_preflight
 @app.get('/api/credits/claim-preflight/{provider}')
 def credit_claim_preflight(provider: str):
     return claim_preflight(provider)
+
+from free_only import generation_allowed, spending_policy
+
+@app.get('/api/spending-policy')
+def spending_policy_route():
+    return spending_policy()
