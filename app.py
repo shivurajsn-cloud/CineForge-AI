@@ -113,3 +113,9 @@ from credit_collector import credit_status
 @app.get('/api/credits/status')
 def credits_status_route():
     return credit_status()
+
+from credit_credentials import credential_status
+
+@app.get('/api/credits/accounts')
+def credit_accounts():
+    return credential_status()
