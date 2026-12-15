@@ -42,4 +42,21 @@ def job_status(job_id):
     if not isinstance(job, dict):
         return {"status": "not_in_history"}
     status = job.get("status", {})
-    return {"status": status.get("status_str", "unknown"), "completed": status.get("completed", False)}
+    if not isinstance(status, dict):
+        return {"status": "invalid_response"}
+    result = {"status": status.get("status_str", "unknown"), "completed": status.get("completed", False)}
+    messages = status.get("messages", [])
+    if result["status"] == "error" and isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, (list, tuple)) or len(message) != 2 or message[0] != "execution_error" or not isinstance(message[1], dict):
+                continue
+            error = message[1]
+            kind = str(error.get("exception_type", "")).lower()
+            detail = str(error.get("exception_message", "")).lower()
+            if "outofmemoryerror" in kind or "cuda out of memory" in detail:
+                result.update({"error_code": "gpu_out_of_memory", "recovery": {
+                    "automatic_retry": False,
+                    "actions": ["wait_until_queue_idle", "request_memory_release", "use_low_vram_mode", "use_smaller_workflow"]
+                }})
+                break
+    return result
