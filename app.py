@@ -139,3 +139,9 @@ from free_only import generation_allowed, spending_policy
 @app.get('/api/spending-policy')
 def spending_policy_route():
     return spending_policy()
+
+from credit_expiry import expiry_review
+
+@app.get('/api/credits/expiry')
+def credit_expiry_route():
+    return {"providers": expiry_review(credit_status()["providers"]), "live_checked": False}
