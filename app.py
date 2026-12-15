@@ -62,3 +62,9 @@ from video_delivery import deliver_video
 @app.get('/api/comfyui/jobs/{job_id}/video/{index}')
 def comfy_video(job_id: str, index: int, download: bool = False):
     return deliver_video(job_id, index, download)
+
+from gpu_manager import gpu_plan
+
+@app.get('/api/gpu/plan')
+def gpu_plan_route():
+    return gpu_plan()
