@@ -50,3 +50,12 @@ def test_busy_queue(field):
     args = evidence()
     args[3]["data"][field] = ["job"]
     assert not evaluate_preflight(*args)["checks"]["queue_reported_idle"]
+
+@pytest.mark.parametrize("free, expected", [(7.99, False), (8, True), (14.56, True), (None, False)])
+def test_experimental_memory_floor(free, expected):
+    args = evidence()
+    args[0]["gpu"]["free_gib"] = free
+    result = evaluate_preflight(*args)
+    assert result["checks"]["experimental_memory_floor_met"] is expected
+    assert result["memory_safety_verified"] is False
+    assert result["generation_enabled"] is False
