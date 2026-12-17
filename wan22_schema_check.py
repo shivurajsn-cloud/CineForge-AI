@@ -25,8 +25,15 @@ def inspect_schema(data):
             kind = spec[0]
             opts = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
             if isinstance(value, list):
-                if len(value) != 2 or value[0] not in graph or type(value[1]) is not int or value[1] < 0:
+                if len(value) != 2 or not isinstance(value[0], str) or value[0] not in graph or type(value[1]) is not int or value[1] < 0:
                     issues.append(f"{ident}: invalid link {name}")
+                    continue
+                source = data.get(graph[value[0]]["class_type"])
+                outputs = source.get("output") if isinstance(source, dict) else None
+                if not isinstance(outputs, list) or value[1] >= len(outputs):
+                    issues.append(f"{ident}: unavailable output {name}")
+                elif not isinstance(kind, str) or outputs[value[1]] != kind:
+                    issues.append(f"{ident}: incompatible output type {name}")
                 continue
             choices = kind if isinstance(kind, list) else opts.get("options") if kind == "COMBO" else None
             if isinstance(choices, list) and value not in choices:
