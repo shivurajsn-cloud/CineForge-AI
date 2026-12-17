@@ -288,3 +288,9 @@ def wan_image_readiness():
                     'memory_safety_verified': False, 'download_started': False,
                     'paid_api_enabled': False}
         return wan_i2v_readiness()
+
+from i2v_candidates import image_video_candidates
+
+@app.get('/api/image-to-video/candidates')
+def image_video_candidate_catalog():
+    return image_video_candidates()
