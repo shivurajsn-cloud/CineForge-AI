@@ -53,7 +53,13 @@ def job_status(job_id):
             error = message[1]
             kind = str(error.get("exception_type", "")).lower()
             detail = str(error.get("exception_message", "")).lower()
-            if "outofmemoryerror" in kind or "cuda out of memory" in detail:
+            if "defaultcpuallocator" in detail or "cpu out of memory" in detail or kind == "memoryerror" or kind == "builtins.memoryerror":
+                result.update({"error_code": "host_out_of_memory", "recovery": {
+                    "automatic_retry": False,
+                    "actions": ["wait_until_queue_idle", "inspect_host_memory", "use_smaller_workflow"]
+                }})
+                break
+            if "outofmemoryerror" in kind or "cuda out of memory" in detail or "cuda_error_out_of_memory" in detail or "cublas_status_alloc_failed" in detail:
                 result.update({"error_code": "gpu_out_of_memory", "recovery": {
                     "automatic_retry": False,
                     "actions": ["wait_until_queue_idle", "request_memory_release", "use_low_vram_mode", "use_smaller_workflow"]
