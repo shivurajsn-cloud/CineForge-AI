@@ -18,7 +18,7 @@ def build_wan22_workflow(unet, clip, vae, prompt, image=None):
         "4": node("CLIPTextEncode", clip=["2", 0], text=prompt),
         "5": node("CLIPTextEncode", clip=["2", 0], text="blurry, distorted, low quality"),
         "6": build_wan22_latent("3", "12" if image is not None else None),
-        "7": node("ModelSamplingSD3", model=["1", 0], shift=5),
+        "7": node("ModelSamplingSD3", model=["1", 0], shift=8),
         "8": node("KSampler", model=["7", 0], positive=["4", 0], negative=["5", 0],
                   latent_image=["6", 0], seed=42, steps=12, cfg=5,
                   sampler_name="uni_pc", scheduler="simple", denoise=1),
