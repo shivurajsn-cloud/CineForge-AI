@@ -4,7 +4,9 @@ import pytest
 import wan22_download as d
 
 @pytest.fixture
-def root(tmp_path):
+def root(tmp_path, monkeypatch):
+    monkeypatch.setattr(d, "wan22_weights_plan", lambda: {"files": []})
+    monkeypatch.setattr(d, "verify", lambda: {"status": "supplied_metadata_matches", "source_authenticated": True})
     (tmp_path / "main.py").touch()
     return tmp_path
 
