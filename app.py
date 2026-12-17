@@ -184,3 +184,14 @@ def gpu_fallback_generate(request: GenerationRequest):
         return {"status": "blocked", "reason": "auto_model_required"}
     with engine_request_lock:
         return fallback_generate(request.prompt)
+
+from smart_optimization import recommend_mode
+
+@app.get('/api/generation/recommend')
+def generation_recommendation(preference: Literal['speed', 'balanced', 'quality'] = 'speed'):
+    with engine_request_lock:
+        plan = fallback_plan()
+        if plan['status'] != 'local_candidate':
+            return {"status": "waiting", "mode": None, "generation_started": False,
+                    "reason": "local_runtime_unavailable"}
+        return recommend_mode(preference)
