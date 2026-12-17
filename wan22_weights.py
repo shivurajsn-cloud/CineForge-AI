@@ -1,4 +1,6 @@
-"""Pinned publisher metadata, not verification of local file contents."""
+"""Publisher metadata matched against Hugging Face API on 2026-12-17.
+Local file contents and runtime compatibility remain unverified.
+"""
 REVISION = "5df3a4a3ed0628002308022198249dbbbd045d09"
 
 def wan22_weights_plan():
@@ -16,6 +18,8 @@ def wan22_weights_plan():
     return dict(status="publisher_metadata_pinned", files=files,
                 source="https://huggingface.co/api/models/Comfy-Org/Wan-2.2?blobs=true",
                 repository_license="apache-2.0",
+                publisher_metadata_checked_on="2026-12-17",
+                publisher_metadata_matches=True,
                 total_bytes=sum(e["size"] for e in files),
                 additional_bytes_if_encoder_verified=sum(e["size"] for e in files[:2]),
                 weights_verified=False, download_started=False,
