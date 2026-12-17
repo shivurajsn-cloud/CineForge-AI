@@ -219,3 +219,15 @@ def prompt_preview(request: PromptPreviewRequest):
                 'generation_started': False}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+from memory_optimization import memory_optimization_plan
+
+@app.get('/api/gpu/optimization')
+def gpu_optimization():
+    with engine_request_lock:
+        plan = fallback_plan()
+        if plan['status'] != 'local_candidate':
+            return {'status': 'waiting', 'reason': 'local_runtime_unavailable',
+                    'applied': False, 'automatic_retry': False,
+                    'memory_release_requested': False, 'memory_safety_verified': False}
+        return memory_optimization_plan()
