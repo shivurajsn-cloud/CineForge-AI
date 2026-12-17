@@ -12,6 +12,8 @@ def setup(tmp_path, monkeypatch):
                     sha256=hashlib.sha256(b"abc").hexdigest(), revision="a"*40)
                for f,n in sorted(ALLOWED)]
     monkeypatch.setattr(d.shutil, "disk_usage", lambda p: SimpleNamespace(free=2**32))
+    monkeypatch.setattr(d, "wan22_weights_plan", lambda: {"files": entries})
+    monkeypatch.setattr(d, "verify", lambda: {"status": "supplied_metadata_matches", "source_authenticated": True})
     return tmp_path, entries
 
 def test_explicit_permission(setup, monkeypatch):
