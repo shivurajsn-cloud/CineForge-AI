@@ -43,12 +43,23 @@ def comfy_nodes():
 def comfy_job(job_id: str):
     return job_status(job_id)
 
+from typing import Literal
 from pydantic import BaseModel, Field
+from generation_modes import PRESETS
 from generation_queue import submit_generation
 
 class GenerationRequest(BaseModel):
     model: str
     prompt: str = Field(min_length=1, max_length=4000)
+    mode: Literal['fast', 'balanced', 'quality'] | None = None
+
+@app.get('/api/generation/modes')
+def generation_modes():
+    return {"model": "wan-2.1", "modes": [
+        {"id": name, "width": w, "height": h, "steps": steps,
+         "frames": 81, "fps": 16, "experimental": name == "balanced"}
+        for name, (w, h, steps) in PRESETS.items()
+    ]}
 
 @app.post('/api/generate')
 def generate(request: GenerationRequest):
@@ -58,6 +69,10 @@ def generate(request: GenerationRequest):
         plan = fallback_plan()
         if plan['status'] != 'local_candidate':
             return plan
+        if request.mode is not None:
+            if request.model != 'wan-2.1':
+                return {'status': 'mode_not_supported'}
+            return submit_generation(request.model, request.prompt, request.mode)
         if request.model == 'auto':
             return auto_generate(request.prompt)
         return submit_generation(request.model, request.prompt)
@@ -163,6 +178,8 @@ def gpu_fallback_plan():
 
 @app.post('/api/gpu/fallback')
 def gpu_fallback_generate(request: GenerationRequest):
+    if request.mode is not None:
+        return {"status": "mode_not_supported"}
     if request.model != "auto":
         return {"status": "blocked", "reason": "auto_model_required"}
     with engine_request_lock:
