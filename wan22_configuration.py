@@ -13,7 +13,7 @@ def configuration():
                                "sampler": "uni_pc", "scheduler": "simple",
                                "clip_device": "cpu"},
         "official_sampler_settings_verified": False,
-        "publisher_hashes_independently_verified": True,
+        "publisher_hashes_independently_verified": False,
         "t4_verified": False,
         "generation_enabled": False,
         "download_started": False,
