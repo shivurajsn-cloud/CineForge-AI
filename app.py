@@ -247,3 +247,30 @@ def native_hd_eligibility():
         if plan['status'] != 'local_candidate':
             return {**native_hd_plan({}), 'reason': 'local_runtime_unavailable'}
         return native_hd_plan(plan.get('gpu', {}))
+
+import os
+from fastapi import Request
+from starlette.concurrency import run_in_threadpool
+from reference_images import store_reference, MAX_BYTES
+
+@app.post('/api/reference-images')
+async def upload_reference_image(request: Request):
+    # Explicit operator opt-in; this endpoint is intended for local studio use.
+    if os.getenv('CINEFORGE_REFERENCE_UPLOAD_ENABLED') != '1':
+        raise HTTPException(503, 'Reference upload disabled')
+    if request.headers.get('content-type', '').split(';')[0].strip().lower() not in ('image/jpeg', 'image/png', 'image/webp'):
+        raise HTTPException(415, 'Expected JPEG, PNG or WEBP image body')
+    if request.headers.get('origin') and request.headers['origin'] != str(request.base_url).rstrip('/'):
+        raise HTTPException(403, 'Cross-origin upload blocked')
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, 'Image exceeds 10 MiB')
+        data.extend(chunk)
+    root = Path(os.getenv('CINEFORGE_REFERENCE_DIR', str(Path.home() / '.cineforge' / 'references')))
+    try:
+        return await run_in_threadpool(store_reference, bytes(data), root)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(503, 'Reference storage unavailable') from exc
