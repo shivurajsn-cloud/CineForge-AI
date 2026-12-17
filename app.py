@@ -274,3 +274,17 @@ async def upload_reference_image(request: Request):
         raise HTTPException(422, str(exc)) from exc
     except OSError as exc:
         raise HTTPException(503, 'Reference storage unavailable') from exc
+
+from wan_i2v_plan import wan_i2v_readiness
+
+@app.get('/api/image-to-video/wan/readiness')
+def wan_image_readiness():
+    with engine_request_lock:
+        plan = fallback_plan()
+        if plan['status'] != 'local_candidate':
+            return {'status': 'waiting', 'reason': 'local_runtime_unavailable',
+                    'model': 'wan-2.1-i2v', 'generation_enabled': False,
+                    'weights_verified': False, 'workflow_verified': False,
+                    'memory_safety_verified': False, 'download_started': False,
+                    'paid_api_enabled': False}
+        return wan_i2v_readiness()
