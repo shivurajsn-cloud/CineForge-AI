@@ -45,3 +45,12 @@ def test_isolation():
     assert graph()["6"]["inputs"]["width"] == 512
     assert load_workflow("wan-2.2") is None
     assert load_workflow("wan-2.1") is not None
+
+@pytest.mark.parametrize("image", [None, "reference.png"])
+def test_sampler_matches_reference(image):
+    g = graph(image=image)
+    assert g["7"]["inputs"]["shift"] == 8
+    sampler = g["8"]["inputs"]
+    assert (sampler["sampler_name"], sampler["scheduler"], sampler["cfg"], sampler["denoise"]) == ("uni_pc", "simple", 5, 1)
+    assert sampler["steps"] == 12
+    assert g["10"]["inputs"]["fps"] == 24
