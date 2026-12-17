@@ -338,3 +338,15 @@ def wan22_image_readiness():
         return {**result, 'missing_nodes': missing,
                 'status': 'missing_nodes' if missing else 'nodes_available',
                 'reason': 'experimental_runtime_not_validated'}
+
+
+from wan22_inventory import model_inventory as wan22_model_inventory
+from workflow_manager import fetch_engine
+
+@app.get('/api/image-to-video/wan22/weights')
+def wan22_weights_inventory():
+    with engine_request_lock:
+        if fallback_plan().get('status') != 'local_candidate':
+            return {**wan22_model_inventory(None), 'status': 'waiting',
+                    'reason': 'local_runtime_unavailable'}
+        return wan22_model_inventory(fetch_engine('/object_info'))
