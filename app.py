@@ -294,3 +294,17 @@ from i2v_candidates import image_video_candidates
 @app.get('/api/image-to-video/candidates')
 def image_video_candidate_catalog():
     return image_video_candidates()
+
+from ltx_readiness import ltx_workflow_readiness
+from generation_queue import load_workflow
+
+@app.get('/api/image-to-video/ltx/readiness')
+def ltx_image_readiness():
+    workflow = load_workflow('ltx-video')
+    result = ltx_workflow_readiness(workflow)
+    if not result['structure_valid']:
+        return result
+    with engine_request_lock:
+        if fallback_plan()['status'] != 'local_candidate':
+            return {**result, 'status': 'waiting', 'reason': 'local_runtime_unavailable'}
+        return ltx_workflow_readiness(workflow, available_nodes())
