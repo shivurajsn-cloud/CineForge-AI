@@ -10,7 +10,7 @@ def fixture_schema():
             kind = ("INT" if type(value) is int else "FLOAT" if type(value) is float
                     else "STRING" if isinstance(value, str) else "LINK")
             fields[name] = [kind]
-        data[node["class_type"]] = {"input": {"required": fields}}
+        data[node["class_type"]] = {"input": {"required": fields}, "output": ["LINK"]}
     return data
 
 def test_partial_match_never_enables_generation():
@@ -45,3 +45,11 @@ def test_invalid_link(monkeypatch):
     plan["workflow"]["8"]["inputs"]["model"] = ["999", 0]
     monkeypatch.setattr(validator, "smoke_plan", lambda: plan)
     assert "8: invalid link model" in inspect_schema(fixture_schema())["issues"]
+
+@pytest.mark.parametrize("outputs, issue", [([], "unavailable output"), (["WRONG"], "incompatible output type"), (None, "unavailable output")])
+def test_link_output_validation(outputs, issue):
+    data = fixture_schema()
+    data["ModelSamplingSD3"]["output"] = outputs
+    result = inspect_schema(data)
+    assert f"8: {issue} model" in result["issues"]
+    assert result["generation_enabled"] is False
