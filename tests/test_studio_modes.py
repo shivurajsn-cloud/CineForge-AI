@@ -6,7 +6,7 @@ def test_studio_modes():
     assert '<select id="mode" disabled>' in html
     for mode in ("fast", "balanced", "quality"):
         assert f'<option value="{mode}">' in html
-    assert "el('mode').disabled=busy||el('model').value!=='wan-2.1'" in html
+    assert "el('mode').disabled=busy||recommending||el('model').value!=='wan-2.1'" in html
     assert "mode:el('mode').value" in html
     assert "i<720" in html
-    assert "Balanced is not GPU-tested" in html
+    assert "Balanced remains experimental" in html
