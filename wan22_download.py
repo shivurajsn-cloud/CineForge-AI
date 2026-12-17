@@ -7,7 +7,7 @@ import tempfile
 import urllib.request
 from wan22_download_preflight import preflight
 
-def install(root, entries, *, download=False):
+def _install(root, entries, *, download=False):
     if download is not True:
         raise ValueError("Explicit download consent required")
     root = Path(root).resolve()
@@ -53,3 +53,21 @@ def install(root, entries, *, download=False):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
     return preflight(root, entries)
+
+
+def install(root, entries, *, download=False):
+    if download is not True:
+        raise ValueError("Explicit download consent required")
+    root = Path(root).resolve()
+    if not (root / "main.py").is_file():
+        raise ValueError("ComfyUI not found")
+    lock = root / ".cineforge-wan22-download.lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise RuntimeError("Download locked; verify no installer is running before manual lock removal") from exc
+    try:
+        os.close(fd)
+        return _install(root, entries, download=True)
+    finally:
+        lock.unlink()
