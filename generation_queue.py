@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import httpx
+from generation_modes import apply_mode
 
 MODELS = {"wan-2.1", "wan-2.2", "framepack", "ltx-video"}
 
@@ -15,12 +16,19 @@ def load_workflow(model):
     except (OSError, ValueError):
         return None
 
-def submit_generation(model, prompt):
+def submit_generation(model, prompt, mode=None):
     if model not in MODELS or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000:
         return {"status": "invalid_request"}
     workflow = load_workflow(model)
     if workflow is None:
         return {"status": "workflow_not_available"}
+    if mode is not None:
+        if model != "wan-2.1":
+            return {"status": "mode_not_supported"}
+        try:
+            workflow = apply_mode(workflow, mode)
+        except (ValueError, TypeError, AttributeError):
+            return {"status": "invalid_mode_or_workflow"}
     # Templates must designate a text input with this exact placeholder.
     count = 0
     for node in workflow.values():
