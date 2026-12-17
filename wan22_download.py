@@ -6,6 +6,8 @@ import shutil
 import tempfile
 import urllib.request
 from wan22_download_preflight import preflight
+from wan22_weights import wan22_weights_plan
+from wan22_live_metadata import verify
 
 def _install(root, entries, *, download=False):
     if download is not True:
@@ -68,6 +70,12 @@ def install(root, entries, *, download=False):
         raise RuntimeError("Download locked; verify no installer is running before manual lock removal") from exc
     try:
         os.close(fd)
+        entries = list(entries)
+        if entries != wan22_weights_plan()["files"]:
+            raise ValueError("Configured manifest required")
+        evidence = verify()
+        if evidence.get("status") != "supplied_metadata_matches" or evidence.get("source_authenticated") is not True:
+            raise OSError("Publisher metadata verification failed")
         return _install(root, entries, download=True)
     finally:
         lock.unlink()
