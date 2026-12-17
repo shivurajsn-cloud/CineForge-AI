@@ -52,6 +52,7 @@ class GenerationRequest(BaseModel):
     model: str
     prompt: str = Field(min_length=1, max_length=4000)
     mode: Literal['fast', 'balanced', 'quality'] | None = None
+    style: Literal['original', 'realistic', 'cinematic'] = 'original'
 
 @app.get('/api/generation/modes')
 def generation_modes():
@@ -69,6 +70,10 @@ def generate(request: GenerationRequest):
         plan = fallback_plan()
         if plan['status'] != 'local_candidate':
             return plan
+        if request.style != 'original':
+            if request.model != 'wan-2.1':
+                return {'status': 'style_not_supported'}
+            return submit_generation(request.model, request.prompt, request.mode, style=request.style)
         if request.mode is not None:
             if request.model != 'wan-2.1':
                 return {'status': 'mode_not_supported'}
@@ -178,6 +183,8 @@ def gpu_fallback_plan():
 
 @app.post('/api/gpu/fallback')
 def gpu_fallback_generate(request: GenerationRequest):
+    if request.style != 'original':
+        return {'status': 'style_not_supported'}
     if request.mode is not None:
         return {"status": "mode_not_supported"}
     if request.model != "auto":
@@ -195,3 +202,20 @@ def generation_recommendation(preference: Literal['speed', 'balanced', 'quality'
             return {"status": "waiting", "mode": None, "generation_started": False,
                     "reason": "local_runtime_unavailable"}
         return recommend_mode(preference)
+
+from prompt_enhancement import enhance_prompt
+from negative_prompt import build_negative_prompt
+from fastapi import HTTPException
+
+class PromptPreviewRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    style: Literal['original', 'realistic', 'cinematic'] = 'original'
+
+@app.post('/api/prompt/preview')
+def prompt_preview(request: PromptPreviewRequest):
+    try:
+        return {'prompt': enhance_prompt(request.prompt, request.style),
+                'negative_prompt': build_negative_prompt(request.style),
+                'generation_started': False}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
