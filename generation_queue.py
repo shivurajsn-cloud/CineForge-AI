@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import httpx
 from generation_modes import apply_mode
+from prompt_enhancement import enhance_prompt
+from negative_prompt import build_negative_prompt
 
 MODELS = {"wan-2.1", "wan-2.2", "framepack", "ltx-video"}
 
@@ -16,7 +18,7 @@ def load_workflow(model):
     except (OSError, ValueError):
         return None
 
-def submit_generation(model, prompt, mode=None):
+def submit_generation(model, prompt, mode=None, style='original'):
     if model not in MODELS or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000:
         return {"status": "invalid_request"}
     workflow = load_workflow(model)
@@ -29,6 +31,20 @@ def submit_generation(model, prompt, mode=None):
             workflow = apply_mode(workflow, mode)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_mode_or_workflow"}
+    if style != "original":
+        if model != "wan-2.1":
+            return {"status": "style_not_supported"}
+        try:
+            prompt = enhance_prompt(prompt, style)
+            sampler = workflow["8"]
+            negative = workflow["5"]
+            if (sampler["class_type"] != "KSampler"
+                    or sampler["inputs"]["negative"] != ["5", 0]
+                    or negative["class_type"] != "CLIPTextEncode"):
+                return {"status": "invalid_workflow"}
+            negative["inputs"]["text"] = build_negative_prompt(style, negative["inputs"]["text"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return {"status": "invalid_style_or_workflow"}
     # Templates must designate a text input with this exact placeholder.
     count = 0
     for node in workflow.values():
