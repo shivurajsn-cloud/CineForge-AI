@@ -231,3 +231,9 @@ def gpu_optimization():
                     'applied': False, 'automatic_retry': False,
                     'memory_release_requested': False, 'memory_safety_verified': False}
         return memory_optimization_plan()
+
+from hd_delivery import deliver_hd
+
+@app.post('/api/comfyui/jobs/{job_id}/video/{index}/hd')
+def hd_video(job_id: str, index: int):
+    return deliver_hd(job_id, index)
