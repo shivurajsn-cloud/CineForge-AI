@@ -237,3 +237,13 @@ from hd_delivery import deliver_hd
 @app.post('/api/comfyui/jobs/{job_id}/video/{index}/hd')
 def hd_video(job_id: str, index: int):
     return deliver_hd(job_id, index)
+
+from native_hd import native_hd_plan
+
+@app.get('/api/generation/native-hd/eligibility')
+def native_hd_eligibility():
+    with engine_request_lock:
+        plan = fallback_plan()
+        if plan['status'] != 'local_candidate':
+            return {**native_hd_plan({}), 'reason': 'local_runtime_unavailable'}
+        return native_hd_plan(plan.get('gpu', {}))
