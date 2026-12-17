@@ -308,3 +308,33 @@ def ltx_image_readiness():
         if fallback_plan()['status'] != 'local_candidate':
             return {**result, 'status': 'waiting', 'reason': 'local_runtime_unavailable'}
         return ltx_workflow_readiness(workflow, available_nodes())
+
+
+from wan22_weights import wan22_weights_plan
+from wan22_workflow import build_wan22_workflow
+
+@app.get('/api/image-to-video/wan22/readiness')
+def wan22_image_readiness():
+    files = {e['folder']: e['filename'] for e in wan22_weights_plan()['files']}
+    graph = build_wan22_workflow(files['diffusion_models'], files['text_encoders'],
+                                 files['vae'], 'Readiness probe', image='reference.png')
+    required = sorted({n['class_type'] for n in graph.values()})
+    result = dict(model='wan-2.2', status='waiting', required_nodes=required,
+                  missing_nodes=None, gpu=None, required_files=files,
+                  weights_verified=False, memory_safety_verified=False,
+                  workflow_verified=False, generation_enabled=False,
+                  download_started=False, paid_api_enabled=False)
+    with engine_request_lock:
+        plan = fallback_plan()
+        if plan.get('status') != 'local_candidate':
+            return {**result, 'reason': 'local_runtime_unavailable'}
+        result['gpu'] = plan.get('gpu')
+        inventory = available_nodes()
+        nodes = inventory.get('nodes') if isinstance(inventory, dict) else None
+        if (not isinstance(inventory, dict) or inventory.get('status') != 'connected'
+                or not isinstance(nodes, list) or not all(isinstance(n, str) for n in nodes)):
+            return {**result, 'reason': 'node_inventory_unavailable'}
+        missing = sorted(set(required) - set(nodes))
+        return {**result, 'missing_nodes': missing,
+                'status': 'missing_nodes' if missing else 'nodes_available',
+                'reason': 'experimental_runtime_not_validated'}
