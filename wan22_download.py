@@ -19,7 +19,7 @@ def _install(root, entries, *, download=False):
         if state["verified"]:
             continue
         folder, name = entry["folder"], entry["filename"]
-        repo = "Wan-2.1" if folder == "text_encoders" else "Wan-2.2"
+        repo = "Wan-2.2"
         target = root / "models" / folder / name
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.resolve().is_relative_to(root):
