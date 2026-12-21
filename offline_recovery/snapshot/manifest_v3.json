@@ -1,0 +1,22 @@
+[
+  {
+    "file": "runtime_detector.py",
+    "size_bytes": 3198,
+    "sha256": "41bf7b3bcfd226f7fc3e96070714c581b404d9d791f334ee442868247d0ece77"
+  },
+  {
+    "file": "detector_config.json",
+    "size_bytes": 368,
+    "sha256": "94e8fa72b861bcfe6f672652447b4eacffdae0c7a7c3666c0b1821c455b1c3b4"
+  },
+  {
+    "file": "service_verifier.py",
+    "size_bytes": 3851,
+    "sha256": "244ea4b5ddf0c7c1d6a3de14eb8aaba135fdb32ca4280b7b7615d454bde79afa"
+  },
+  {
+    "file": "recovery_manager.py",
+    "size_bytes": 2809,
+    "sha256": "a4c3f412481f993fc18b4cdb87beebdd1bc969c088064e56589e84e5776961b3"
+  }
+]
