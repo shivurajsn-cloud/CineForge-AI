@@ -1,0 +1,77 @@
+[
+  {
+    "file": "runtime_detector.py",
+    "size_bytes": 3198,
+    "sha256": "41bf7b3bcfd226f7fc3e96070714c581b404d9d791f334ee442868247d0ece77"
+  },
+  {
+    "file": "detector_config.json",
+    "size_bytes": 368,
+    "sha256": "94e8fa72b861bcfe6f672652447b4eacffdae0c7a7c3666c0b1821c455b1c3b4"
+  },
+  {
+    "file": "service_verifier.py",
+    "size_bytes": 3851,
+    "sha256": "244ea4b5ddf0c7c1d6a3de14eb8aaba135fdb32ca4280b7b7615d454bde79afa"
+  },
+  {
+    "file": "recovery_manager.py",
+    "size_bytes": 2809,
+    "sha256": "a4c3f412481f993fc18b4cdb87beebdd1bc969c088064e56589e84e5776961b3"
+  },
+  {
+    "file": "safe_extractor.py",
+    "size_bytes": 3830,
+    "sha256": "5cf9d7a5f233c381c98dfd8b1d847a5e6d0076493b16629ffdaa6775f97b0a4d"
+  },
+  {
+    "file": "recovery_validation_report.json",
+    "size_bytes": 1132,
+    "sha256": "6fad546de870a9b8ccd0acd26a071a55edd24274e3711837fb3b55795c057076"
+  },
+  {
+    "file": "model_linker.py",
+    "size_bytes": 2448,
+    "sha256": "3e322fa82ef4c3a1fbb6212e9bc00c053a4207968cf4def56a9007c69fecc7bc"
+  },
+  {
+    "file": "guarded_model_linker.py",
+    "size_bytes": 2774,
+    "sha256": "6c7dbd6fb2df2a4483fa2d7f189f0947c6a21844a39f3ccdc57b9ff0405f3a06"
+  },
+  {
+    "file": "model_linker_validation_report.json",
+    "size_bytes": 669,
+    "sha256": "ec4cadc9a5ba24b29321ce25b4f06e642820f63a0e7f961ded6a709b00e79dcd"
+  },
+  {
+    "file": "service_startup_planner.py",
+    "size_bytes": 2358,
+    "sha256": "9e834d3c72f7c1bb43b880bb4ab8fea71abbebe4ce4200fcd5cb11b4436a2fb9"
+  },
+  {
+    "file": "service_config.json",
+    "size_bytes": 2255,
+    "sha256": "74bf47546e6ce938998c1d81376fac9896177510b3cc951ac7f47789bec6093a"
+  },
+  {
+    "file": "guarded_service_launcher.py",
+    "size_bytes": 3090,
+    "sha256": "44a1f90c5fd1296934ef8eb3f8b81c3a3800acbb122a4213e42a8fe27027ba35"
+  },
+  {
+    "file": "sandbox_startup_executor.py",
+    "size_bytes": 4304,
+    "sha256": "4b875dec2314b8c4e83862ba9b66f68a219f5296bfcb1a0419a18e89017ecc22"
+  },
+  {
+    "file": "sandbox_test_service.py",
+    "size_bytes": 738,
+    "sha256": "d83508c56ca0c9ac175298cc38066e7ad626ff1eeb4d8d84459c54abb54400cf"
+  },
+  {
+    "file": "startup_validation_report.json",
+    "size_bytes": 914,
+    "sha256": "e8989395def8ccaf98b75457cc1a65941cef24a4ac79019e31c4d212f2f7d196"
+  }
+]
