@@ -1,0 +1,29 @@
+name: Offline recovery CPU validation
+on:
+  push:
+    branches: [cineforge-offline-recovery]
+  pull_request:
+    paths:
+      - 'offline_recovery/**'
+      - 'scripts/verify_offline_recovery.py'
+      - 'tests/test_offline_snapshot_validator.py'
+      - '.github/workflows/offline-recovery-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -p test_offline_snapshot_validator.py -v
+      - name: Validate original snapshot when present
+        run: |
+          if [ -d offline_recovery/snapshot ]; then
+            python scripts/verify_offline_recovery.py offline_recovery/snapshot
+          else
+            echo 'Original snapshot not imported; fixture tests only.'
+          fi

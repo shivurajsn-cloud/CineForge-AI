@@ -1,0 +1,85 @@
+{
+  "project": "CineForge AI",
+  "stage": "4K.51D.2",
+  "startup_order": [
+    "comfyui",
+    "backend",
+    "studio"
+  ],
+  "services": {
+    "comfyui": {
+      "port": 8188,
+      "cwd": "/content/ComfyUI_Stable",
+      "required_file": "/content/ComfyUI_Stable/main.py",
+      "python": "/content/ComfyUI_Stable/.cineforge-stable-env-8721754e/bin/python",
+      "endpoint": "/system_stats",
+      "command": [
+        "/content/ComfyUI_Stable/.cineforge-stable-env-8721754e/bin/python",
+        "-B",
+        "/content/ComfyUI_Stable/main.py",
+        "--listen",
+        "127.0.0.1",
+        "--port",
+        "8188",
+        "--lowvram",
+        "--fp32-unet",
+        "--fp32-vae",
+        "--disable-dynamic-vram",
+        "--force-upcast-attention"
+      ],
+      "current_status": "REUSE_EXISTING_SERVICE"
+    },
+    "backend": {
+      "port": 8765,
+      "cwd": "/content/ComfyUI_Stable/cineforge_api/api_0057357bba9e",
+      "required_file": "/content/ComfyUI_Stable/cineforge_api/api_0057357bba9e/guarded_api.py",
+      "python": "/usr/bin/python3",
+      "endpoint": "/api/health",
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "uvicorn",
+        "guarded_api:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8765",
+        "--workers",
+        "1",
+        "--log-level",
+        "info"
+      ],
+      "current_status": "REUSE_EXISTING_SERVICE"
+    },
+    "studio": {
+      "port": 7862,
+      "cwd": "/content/ComfyUI_Stable/cineforge_studio/studio_3fa0506c8ebe",
+      "required_file": "/content/ComfyUI_Stable/cineforge_studio/studio_3fa0506c8ebe/studio_server_v2.py",
+      "python": "/usr/bin/python3",
+      "endpoint": "/",
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "uvicorn",
+        "studio_server_v2:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "7862",
+        "--workers",
+        "1",
+        "--log-level",
+        "info"
+      ],
+      "current_status": "REUSE_EXISTING_SERVICE"
+    }
+  },
+  "mock_only": true,
+  "automatic_startup_enabled": false,
+  "automatic_restart_allowed": false,
+  "automatic_download_allowed": false,
+  "automatic_install_allowed": false,
+  "real_generation_enabled": false
+}

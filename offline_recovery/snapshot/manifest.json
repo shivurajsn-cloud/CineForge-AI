@@ -1,0 +1,12 @@
+[
+  {
+    "file": "runtime_detector.py",
+    "size_bytes": 3198,
+    "sha256": "41bf7b3bcfd226f7fc3e96070714c581b404d9d791f334ee442868247d0ece77"
+  },
+  {
+    "file": "detector_config.json",
+    "size_bytes": 368,
+    "sha256": "94e8fa72b861bcfe6f672652447b4eacffdae0c7a7c3666c0b1821c455b1c3b4"
+  }
+]
