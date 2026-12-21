@@ -1,0 +1,13 @@
+{
+  "project": "CineForge AI",
+  "module": "runtime_detector",
+  "version": "startup_9e66cb226153",
+  "stage": "4K.51A.3",
+  "detection_only": true,
+  "identity_verifier_persisted": false,
+  "automatic_startup_enabled": false,
+  "real_generation_enabled": false,
+  "automatic_model_download": false,
+  "automatic_package_install": false,
+  "automatic_restart": false
+}
