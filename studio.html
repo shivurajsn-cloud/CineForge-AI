@@ -41,6 +41,25 @@ let i2vCandidates=[],i2vLoading=false;
 function showI2vCandidate(){const c=i2vCandidates.find(x=>x.model===el('i2v-model').value);if(!c)return;const lines=[c.model,'Research status: '+c.status,'Tesla T4: not verified'];if(Number.isFinite(c.documented_example_vram_gb))lines.push('Documented example VRAM: '+c.documented_example_vram_gb+' GB (not a minimum)');if(Number.isFinite(c.documented_minimum_vram_gb))lines.push('Documented minimum VRAM: '+c.documented_minimum_vram_gb+' GB on supported hardware');if(Array.isArray(c.documented_gpu_families))lines.push('Documented GPU families: '+c.documented_gpu_families.join(', '));lines.push('Generation disabled.');el('i2v-status').textContent=lines.join('\n');}
 el('i2v-model').onchange=showI2vCandidate;
 el('i2v-refresh').onclick=async()=>{if(i2vLoading)return;i2vLoading=true;el('i2v-refresh').disabled=true;el('i2v-model').disabled=true;el('i2v-model').replaceChildren();i2vCandidates=[];el('i2v-status').textContent='Loading research catalog…';try{const r=await api('/api/image-to-video/candidates');if(r.status!=='research_only'||r.generation_enabled!==false||!Array.isArray(r.candidates)||!r.candidates.length||!r.candidates.every(c=>c&&typeof c.model==='string'&&typeof c.status==='string'&&c.t4_verified===false))throw Error('Invalid research catalog');i2vCandidates=r.candidates;for(const c of i2vCandidates){const option=document.createElement('option');option.value=c.model;option.textContent=c.model;el('i2v-model').append(option);}el('i2v-model').disabled=false;showI2vCandidate();}catch(e){el('i2v-status').textContent='Catalog unavailable: '+e.message;}finally{i2vLoading=false;el('i2v-refresh').disabled=false;}};
+let backendDiscoveryBusy=false;
+async function checkBackendDiscovery(){
+ if(backendDiscoveryBusy)return;
+ backendDiscoveryBusy=true;
+ el('backend-discovery-refresh').disabled=true;
+ el('backend-discovery-status').textContent='Checking backend status…';
+ try{
+  const response=await fetch('/api/backend/status',{method:'GET',cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error('Status unavailable');
+  const r=await response.json();
+  const locks=['app_ready','identity_verified','connection_applied','recovery_executed','services_started','overwrite_allowed','automatic_startup_enabled','automatic_restart_allowed','automatic_install_allowed','automatic_download_allowed','real_generation_enabled'];
+  const labels={IDENTITY_VERIFICATION_REQUIRED:'Engine candidate detected — identity verification required',RECOVERY_PREFLIGHT_REQUIRED:'Engine unreachable — offline recovery preflight required',ENGINE_RESPONSE_REVIEW_REQUIRED:'Invalid engine response — review local service',MANUAL_REVIEW_REQUIRED:'Manual configuration review required'};
+  if(r.read_only!==true||r.mock_only!==true||!locks.every(k=>r[k]===false)||!Object.prototype.hasOwnProperty.call(labels,r.status))throw Error('Unexpected discovery policy');
+  el('backend-discovery-status').textContent=labels[r.status];
+ }catch(e){el('backend-discovery-status').textContent='Backend discovery unavailable or safety review required';}
+ finally{backendDiscoveryBusy=false;el('backend-discovery-refresh').disabled=false;}
+}
+el('backend-discovery-refresh').onclick=checkBackendDiscovery;
+checkBackendDiscovery();
 let wan22Checking=false;
 el('wan22-refresh').onclick=async()=>{
  if(wan22Checking)return;
@@ -67,25 +86,6 @@ el('wan22-refresh').onclick=async()=>{
  }catch(e){el('wan22-status').textContent='Readiness check failed: '+e.message;}
  finally{wan22Checking=false;el('wan22-refresh').disabled=false;}
 };
-let backendDiscoveryBusy=false;
-async function checkBackendDiscovery(){
- if(backendDiscoveryBusy)return;
- backendDiscoveryBusy=true;
- el('backend-discovery-refresh').disabled=true;
- el('backend-discovery-status').textContent='Checking backend status…';
- try{
-  const response=await fetch('/api/backend/status',{method:'GET',cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
-  if(!response.ok)throw Error('Status unavailable');
-  const r=await response.json();
-  const locks=['app_ready','identity_verified','connection_applied','recovery_executed','services_started','overwrite_allowed','automatic_startup_enabled','automatic_restart_allowed','automatic_install_allowed','automatic_download_allowed','real_generation_enabled'];
-  const labels={IDENTITY_VERIFICATION_REQUIRED:'Engine candidate detected — identity verification required',RECOVERY_PREFLIGHT_REQUIRED:'Engine unreachable — offline recovery preflight required',ENGINE_RESPONSE_REVIEW_REQUIRED:'Invalid engine response — review local service',MANUAL_REVIEW_REQUIRED:'Manual configuration review required'};
-  if(r.read_only!==true||r.mock_only!==true||!locks.every(k=>r[k]===false)||!Object.prototype.hasOwnProperty.call(labels,r.status))throw Error('Unexpected discovery policy');
-  el('backend-discovery-status').textContent=labels[r.status];
- }catch(e){el('backend-discovery-status').textContent='Backend discovery unavailable or safety review required';}
- finally{backendDiscoveryBusy=false;el('backend-discovery-refresh').disabled=false;}
-}
-el('backend-discovery-refresh').onclick=checkBackendDiscovery;
-checkBackendDiscovery();
 check();
 refreshCredits();
 </script></body></html>
