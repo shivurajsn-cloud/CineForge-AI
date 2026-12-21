@@ -350,3 +350,8 @@ def wan22_weights_inventory():
             return {**wan22_model_inventory(None), 'status': 'waiting',
                     'reason': 'local_runtime_unavailable'}
         return wan22_model_inventory(fetch_engine('/object_info'))
+
+
+# Read-only backend discovery; does not alter existing generation policy.
+from backend_status_api import router as backend_status_router
+app.include_router(backend_status_router)
