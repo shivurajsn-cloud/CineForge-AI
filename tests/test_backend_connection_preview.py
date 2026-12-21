@@ -50,8 +50,14 @@ class PreviewIntegrationTests(unittest.TestCase):
             self.assertEqual(os.environ["COMFYUI_URL"], "https://example.com")
 
     def test_only_read_only_routes(self):
-        self.assertEqual({(route.path, frozenset(route.methods)) for route in app.routes},
-                         {("/", frozenset({"GET"})),
-                          ("/api/backend/status", frozenset({"GET"}))})
-        for path in ("/api/generate", "/api/gpu/release", "/api/recovery", "/docs"):
-            self.assertEqual(self.client.post(path).status_code, 404)
+        schema = app.openapi()
+        self.assertEqual(set(schema["paths"]), {"/", "/api/backend/status"})
+        for path in schema["paths"]:
+            self.assertEqual(set(schema["paths"][path]), {"get"})
+            for method in ("POST", "PUT", "PATCH", "DELETE"):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(self.client.request(method, path).status_code, 405)
+        for path in ("/api/generate", "/api/gpu/release", "/api/recovery",
+                     "/docs", "/openapi.json", "/redoc"):
+            for method in ("GET", "POST"):
+                self.assertEqual(self.client.request(method, path).status_code, 404)
