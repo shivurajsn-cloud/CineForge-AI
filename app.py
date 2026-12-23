@@ -355,3 +355,8 @@ def wan22_weights_inventory():
 # Read-only backend discovery; does not alter existing generation policy.
 from backend_status_api import router as backend_status_router
 app.include_router(backend_status_router)
+
+
+# Runtime compatibility reporting only; no recovery or generation actions.
+from runtime_status_api import router as runtime_status_router
+app.include_router(runtime_status_router)
