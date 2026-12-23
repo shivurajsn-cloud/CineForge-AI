@@ -1,5 +1,7 @@
 """Explicitly approved, local read-only Studio recovery. No engine recovery."""
 import argparse
+import ast
+import hashlib
 import importlib.util
 import json
 import os
@@ -77,6 +79,86 @@ def inspect_existing():
             continue
     return evidence
 
+def launch_code(directory):
+    return ("import sys; sys.path.insert(0, " + repr(str(directory)) +
+            "); from studio_recovery_launcher import guard; sys.path.pop(0); "
+            "from app import app; import uvicorn; "
+            "uvicorn.run(guard(app), host='127.0.0.1', port=7864)")
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def verify_preview_http():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    base = "http://127.0.0.1:7864"
+    with opener.open(base + "/api/backend/status", timeout=5) as response:
+        data = json.loads(response.read(1048577))
+    false_flags = ("real_generation_enabled", "recovery_executed", "connection_applied",
+                   "services_started", "automatic_startup_enabled", "automatic_restart_allowed",
+                   "automatic_install_allowed", "automatic_download_allowed", "overwrite_allowed")
+    if not (isinstance(data, dict) and data.get("read_only") is True
+            and data.get("mock_only") is True
+            and all(data.get(k) is False for k in false_flags)):
+        return False
+    with opener.open(base + "/studio", timeout=5) as response:
+        return response.status == 200 and b"Backend discovery" in response.read(1048576)
+
+def verify_existing(evidence):
+    """Conservative local verification, not cryptographic attestation of process memory."""
+    import psutil
+    if len(evidence) != 1:
+        return None
+    item = evidence[0]
+    process = psutil.Process(item["pid"])
+    created = process.create_time()
+    root = Path(process.cwd())
+    args = process.cmdline()
+    if (created != item["created"] or len(args) != 4 or args[1:3] != ["-B", "-c"]
+            or Path(process.exe()).resolve() != Path(sys.executable).resolve()
+            or Path(args[0]).resolve() != Path(sys.executable).resolve()
+            or not owns_listener(process) or not verify_source(root)):
+        return None
+    # Parse only the literal launcher directory, then compare the entire command.
+    tree = ast.parse(args[3])
+    call = tree.body[1].value
+    directory = Path(ast.literal_eval(call.args[1]))
+    if not directory.is_absolute() or args[3] != launch_code(directory):
+        return None
+    module = directory / "studio_recovery_launcher.py"
+    if not module.is_file() or module.is_symlink():
+        return None
+    raw = module.read_bytes()
+    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+    # Previously reviewed launcher blobs, or this exact launcher version.
+    if blob not in ("3316dc37f72cc0b6ae9473f445861a8b8f5a05f8",
+                    "c9620b9aa8fcc708ad8be638a93d48d4e44ad59c") and raw != Path(__file__).read_bytes():
+        return None
+    env = process.environ()
+    expected = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1", "COMFYUI_URL": "http://127.0.0.1:8188",
+                "CINEFORGE_REFERENCE_UPLOAD_ENABLED": "0"}
+    if any(env.get(k) != v for k, v in expected.items()):
+        return None
+    if not verify_preview_http():
+        return None
+    if (process.create_time() != created or not process.is_running()
+            or process.cmdline() != args or process.cwd() != str(root)
+            or not owns_listener(process)):
+        return None
+    return dict(pid=process.pid, source=str(root), port=PORT, path="/studio",
+                status="PREVIEW_READY", preview_ready=True, service_reused=True)
+
+def existing_result(result):
+    evidence = inspect_existing()
+    try:
+        verified = verify_existing(evidence)
+    except Exception:
+        verified = None
+    if verified is not None:
+        return dict(result, **verified)
+    return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED", listeners=evidence)
+
 def recover(approved=False, source=None):
     result = dict(status="APPROVAL_REQUIRED", preview_ready=False,
                   real_generation_enabled=False, engine_started=False,
@@ -89,7 +171,7 @@ def recover(approved=False, source=None):
         if missing:
             return dict(result, status="DEPENDENCIES_MISSING", missing=missing)
         if not port_free():
-            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED", listeners=inspect_existing())
+            return existing_result(result)
         if source is None:
             root = Path(tempfile.mkdtemp(prefix="cineforge_one_click_"))
             git(root, "clone", "--no-checkout", REPO, ".")
@@ -99,15 +181,12 @@ def recover(approved=False, source=None):
         if not verify_source(root):
             return dict(result, status="SOURCE_VERIFICATION_FAILED")
         if not port_free():
-            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED", listeners=inspect_existing())
+            return existing_result(result)
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", HF_HUB_OFFLINE="1",
                    TRANSFORMERS_OFFLINE="1", COMFYUI_URL="http://127.0.0.1:8188",
                    CINEFORGE_REFERENCE_UPLOAD_ENABLED="0")
         # Import the trusted launcher from its own directory, then the pinned app.
-        code = ("import sys; sys.path.insert(0, " + repr(str(Path(__file__).resolve().parent)) +
-                "); from studio_recovery_launcher import guard; sys.path.pop(0); "
-                "from app import app; import uvicorn; "
-                "uvicorn.run(guard(app), host='127.0.0.1', port=7864)")
+        code = launch_code(Path(__file__).resolve().parent)
         with tempfile.NamedTemporaryFile(prefix="cineforge_studio_", suffix=".log", delete=False) as log:
             proc = subprocess.Popen([sys.executable, "-B", "-c", code], cwd=root,
                                     env=env, stdout=log, stderr=subprocess.STDOUT,
