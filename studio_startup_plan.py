@@ -1,0 +1,39 @@
+"""One-click preview orchestration; recovery remains planning only."""
+from automatic_recovery_planner import discover_recovery_plan, build_recovery_plan
+from studio_recovery_launcher import recover
+
+
+def startup(approved=False, source=None):
+    # Never invoke the existing launcher without explicit approval and local source.
+    plan = discover_recovery_plan()
+    result = dict(recovery_plan=plan, preview_ready=False,
+                  status="APPROVAL_REQUIRED", real_generation_enabled=False,
+                  automatic_download_allowed=False, automatic_install_allowed=False,
+                  automatic_restart_allowed=False, overwrite_allowed=False)
+    if approved is not True:
+        return result
+    if source is None:
+        return dict(result, status="LOCAL_SOURCE_REQUIRED")
+    try:
+        preview = recover(approved=True, source=source)
+    except Exception:
+        return dict(result, status="PREVIEW_REVIEW_REQUIRED")
+    if not isinstance(preview, dict):
+        return dict(result, status="PREVIEW_REVIEW_REQUIRED")
+    if not all(preview.get(k) is False for k in (
+            "real_generation_enabled", "engine_started", "automatic_install_allowed",
+            "automatic_download_allowed", "overwrite_allowed", "restart_allowed")):
+        return dict(result, status="PREVIEW_REVIEW_REQUIRED")
+    ready = preview.get("preview_ready") is True and preview.get("status") == "PREVIEW_READY"
+    return dict(result, status="PREVIEW_READY" if ready else "PREVIEW_REVIEW_REQUIRED",
+                preview_ready=ready, preview=preview)
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--approve-preview", action="store_true")
+    parser.add_argument("--source")
+    args = parser.parse_args()
+    print(json.dumps(startup(args.approve_preview, args.source)))
