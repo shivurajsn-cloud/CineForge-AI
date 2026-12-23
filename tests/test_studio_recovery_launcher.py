@@ -75,3 +75,38 @@ class RecoveryLauncherTests(unittest.TestCase):
         for ip, port, expected in (("127.0.0.1", 7864, True), ("0.0.0.0", 7864, False), ("127.0.0.1", 7863, False)):
             process = S(connections=Mock(return_value=[S(status="LISTEN", laddr=S(ip=ip, port=port))]))
             self.assertEqual(launcher.owns_listener(process), expected)
+
+    def test_verified_existing_reused_without_start(self):
+        evidence = [{"pid": 123}]
+        verified = dict(status="PREVIEW_READY", preview_ready=True, service_reused=True, pid=123)
+        with patch.object(launcher.importlib.util, "find_spec", return_value=True), patch.object(launcher, "port_free", return_value=False), patch.object(launcher, "inspect_existing", return_value=evidence), patch.object(launcher, "verify_existing", return_value=verified), patch.object(launcher.subprocess, "Popen") as start, patch.object(launcher, "git") as git:
+            result = launcher.recover(True)
+            self.assertTrue(result["service_reused"])
+            self.assertFalse(result["real_generation_enabled"])
+            start.assert_not_called()
+            git.assert_not_called()
+
+    def test_existing_verification_exception_blocks(self):
+        with patch.object(launcher, "inspect_existing", return_value=[{"pid": 123}]), patch.object(launcher, "verify_existing", side_effect=RuntimeError("unknown")):
+            result = launcher.existing_result({"preview_ready": False})
+        self.assertEqual(result["status"], "PORT_OCCUPIED_REVIEW_REQUIRED")
+        self.assertFalse(result["preview_ready"])
+
+    def test_multiple_listeners_rejected(self):
+        self.assertIsNone(launcher.verify_existing([]))
+        self.assertIsNone(launcher.verify_existing([{}, {}]))
+
+    def test_existing_identity_mismatch(self):
+        from unittest.mock import Mock
+        process = Mock()
+        process.create_time.return_value = 2
+        with patch("psutil.Process", return_value=process):
+            self.assertIsNone(launcher.verify_existing([{"pid": 123, "created": 1}]))
+
+    def test_http_unsafe_flags_rejected(self):
+        import json
+        from unittest.mock import MagicMock
+        opener = MagicMock()
+        opener.open.return_value.__enter__.return_value.read.return_value = json.dumps({"read_only": True, "mock_only": True, "real_generation_enabled": False}).encode()
+        with patch.object(launcher.urllib.request, "build_opener", return_value=opener):
+            self.assertFalse(launcher.verify_preview_http())
