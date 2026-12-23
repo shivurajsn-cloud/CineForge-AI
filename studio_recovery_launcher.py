@@ -104,6 +104,9 @@ def verify_preview_http():
     with opener.open(base + "/studio", timeout=5) as response:
         return response.status == 200 and b"Backend discovery" in response.read(1048576)
 
+def git_blob_hash(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + bytes(1) + raw).hexdigest()
+
 def verify_existing(evidence):
     """Conservative local verification, not cryptographic attestation of process memory."""
     import psutil
@@ -129,7 +132,7 @@ def verify_existing(evidence):
     if not module.is_file() or module.is_symlink():
         return None
     raw = module.read_bytes()
-    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+    blob = git_blob_hash(raw)
     # Previously reviewed launcher blobs, or this exact launcher version.
     if blob not in ("3316dc37f72cc0b6ae9473f445861a8b8f5a05f8",
                     "c9620b9aa8fcc708ad8be638a93d48d4e44ad59c") and raw != Path(__file__).read_bytes():
