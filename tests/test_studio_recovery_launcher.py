@@ -117,3 +117,26 @@ class RecoveryLauncherTests(unittest.TestCase):
         opener.open.return_value.__enter__.return_value.read.return_value = json.dumps({"read_only": True, "mock_only": True, "real_generation_enabled": False}).encode()
         with patch.object(launcher.urllib.request, "build_opener", return_value=opener):
             self.assertFalse(launcher.verify_preview_http())
+
+    def test_git_blob_hash_known_vectors(self):
+        self.assertEqual(launcher.git_blob_hash(b""), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
+        self.assertEqual(launcher.git_blob_hash(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
+        self.assertNotEqual(launcher.git_blob_hash(b"hello\n"), launcher.git_blob_hash(b"hello!\n"))
+
+    def test_untrusted_launcher_blob_rejected(self):
+        import sys
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "studio_recovery_launcher.py").write_bytes(b"untrusted")
+            process = Mock()
+            process.create_time.return_value = 1
+            process.cwd.return_value = directory
+            process.exe.return_value = sys.executable
+            process.cmdline.return_value = [sys.executable, "-B", "-c", launcher.launch_code(root)]
+            with patch.dict(sys.modules, {"psutil": SimpleNamespace(Process=Mock(return_value=process))}), patch.object(launcher, "owns_listener", return_value=True), patch.object(launcher, "verify_source", return_value=True), patch.object(launcher, "verify_preview_http") as http:
+                self.assertIsNone(launcher.verify_existing([{"pid": 123, "created": 1}]))
+                http.assert_not_called()
