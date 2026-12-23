@@ -103,6 +103,8 @@ class RecoveryLauncherTests(unittest.TestCase):
         from unittest.mock import Mock
         process = Mock()
         process.create_time.return_value = 2
+        process.cwd.return_value = '/tmp/cineforge_test'
+        process.cmdline.return_value = []
         import sys
         from types import SimpleNamespace
         with patch.dict(sys.modules, {"psutil": SimpleNamespace(Process=Mock(return_value=process))}):
