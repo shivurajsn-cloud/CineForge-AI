@@ -51,6 +51,32 @@ def verify_source(root):
             and all((root / name).is_file() and not (root / name).is_symlink()
                     for name in ("app.py", "studio.html", "backend_status_api.py")))
 
+def process_listeners(process):
+    method = getattr(process, "net_connections", None)
+    if not callable(method):
+        method = getattr(process, "connections", None)
+    if not callable(method):
+        raise RuntimeError("PROCESS_CONNECTION_API_UNAVAILABLE")
+    return method(kind="tcp")
+
+def owns_listener(process):
+    return any(c.status == "LISTEN" and c.laddr.ip == "127.0.0.1"
+               and c.laddr.port == PORT for c in process_listeners(process))
+
+def inspect_existing():
+    """Report listener identity evidence only; never trust or reuse unknown services."""
+    import psutil
+    evidence = []
+    for process in psutil.process_iter():
+        try:
+            if owns_listener(process):
+                evidence.append(dict(pid=process.pid, cwd=process.cwd(),
+                                     executable=process.exe(),
+                                     created=process.create_time()))
+        except (psutil.Error, OSError, RuntimeError):
+            continue
+    return evidence
+
 def recover(approved=False, source=None):
     result = dict(status="APPROVAL_REQUIRED", preview_ready=False,
                   real_generation_enabled=False, engine_started=False,
@@ -63,7 +89,7 @@ def recover(approved=False, source=None):
         if missing:
             return dict(result, status="DEPENDENCIES_MISSING", missing=missing)
         if not port_free():
-            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED")
+            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED", listeners=inspect_existing())
         if source is None:
             root = Path(tempfile.mkdtemp(prefix="cineforge_one_click_"))
             git(root, "clone", "--no-checkout", REPO, ".")
@@ -73,7 +99,7 @@ def recover(approved=False, source=None):
         if not verify_source(root):
             return dict(result, status="SOURCE_VERIFICATION_FAILED")
         if not port_free():
-            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED")
+            return dict(result, status="PORT_OCCUPIED_REVIEW_REQUIRED", listeners=inspect_existing())
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", HF_HUB_OFFLINE="1",
                    TRANSFORMERS_OFFLINE="1", COMFYUI_URL="http://127.0.0.1:8188",
                    CINEFORGE_REFERENCE_UPLOAD_ENABLED="0")
@@ -93,21 +119,23 @@ def recover(approved=False, source=None):
             if proc.poll() is not None:
                 break
             try:
-                listeners = psutil.Process(proc.pid).net_connections(kind="tcp")
-                if not any(c.status == "LISTEN" and c.laddr.ip == "127.0.0.1"
-                           and c.laddr.port == PORT for c in listeners):
+                process = psutil.Process(proc.pid)
+                if (process.cwd() != str(root) or process.cmdline() != [sys.executable, "-B", "-c", code]
+                        or not owns_listener(process)):
                     time.sleep(1)
                     continue
                 with opener.open("http://127.0.0.1:7864/api/backend/status", timeout=5) as response:
                     data = json.loads(response.read(1048576))
-                if data.get("read_only") is True and data.get("real_generation_enabled") is False:
+                if (isinstance(data, dict) and data.get("read_only") is True
+                        and data.get("mock_only") is True
+                        and data.get("real_generation_enabled") is False):
                     return dict(result, status="PREVIEW_READY", preview_ready=True, port=PORT, path="/studio")
             except (OSError, ValueError, psutil.Error):
                 pass
             time.sleep(1)
         return dict(result, status="STARTUP_REVIEW_REQUIRED")
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        return dict(result, status="RECOVERY_REVIEW_REQUIRED", error=str(exc))
+    except Exception as exc:
+        return dict(result, status="RECOVERY_REVIEW_REQUIRED", error=type(exc).__name__ + ": " + str(exc))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
