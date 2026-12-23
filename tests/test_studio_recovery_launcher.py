@@ -93,14 +93,19 @@ class RecoveryLauncherTests(unittest.TestCase):
         self.assertFalse(result["preview_ready"])
 
     def test_multiple_listeners_rejected(self):
-        self.assertIsNone(launcher.verify_existing([]))
-        self.assertIsNone(launcher.verify_existing([{}, {}]))
+        import sys
+        from types import SimpleNamespace
+        with patch.dict(sys.modules, {"psutil": SimpleNamespace()}):
+            self.assertIsNone(launcher.verify_existing([]))
+            self.assertIsNone(launcher.verify_existing([{}, {}]))
 
     def test_existing_identity_mismatch(self):
         from unittest.mock import Mock
         process = Mock()
         process.create_time.return_value = 2
-        with patch("psutil.Process", return_value=process):
+        import sys
+        from types import SimpleNamespace
+        with patch.dict(sys.modules, {"psutil": SimpleNamespace(Process=Mock(return_value=process))}):
             self.assertIsNone(launcher.verify_existing([{"pid": 123, "created": 1}]))
 
     def test_http_unsafe_flags_rejected(self):
