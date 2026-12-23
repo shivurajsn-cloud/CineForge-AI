@@ -14,10 +14,10 @@ import time
 import urllib.request
 
 REPO = "https://github.com/shivurajsn-cloud/CineForge-AI.git"
-REVISION = "d29728cf15e258a44acd90d2b270da9b9d039695"
+REVISION = "5825264739c50670c41abe2d8206de11d595e8f6"
 PORT = 7864
 PACKAGES = ("fastapi", "uvicorn", "httpx", "pydantic", "psutil", "PIL")
-ALLOWED = ("/studio", "/api/health", "/api/backend/status",
+ALLOWED = ("/studio", "/api/health", "/api/backend/status", "/api/runtime/status",
            "/api/gpu/fallback", "/api/credits/status", "/api/credits/expiry",
            "/api/spending-policy", "/api/image-to-video/candidates",
            "/api/image-to-video/wan22/readiness", "/api/image-to-video/wan22/weights")
@@ -51,7 +51,8 @@ def verify_source(root):
     return (git(root, "rev-parse", "HEAD") == REVISION
             and git(root, "status", "--porcelain") == ""
             and all((root / name).is_file() and not (root / name).is_symlink()
-                    for name in ("app.py", "studio.html", "backend_status_api.py")))
+                    for name in ("app.py", "studio.html", "backend_status_api.py",
+                                 "runtime_status_api.py", "runtime_compatibility_manager.py")))
 
 def process_listeners(process):
     method = getattr(process, "net_connections", None)
