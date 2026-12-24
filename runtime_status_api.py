@@ -9,3 +9,11 @@ router = APIRouter(prefix="/api/runtime", tags=["runtime-status"])
 def runtime_status(response: Response):
     response.headers["Cache-Control"] = "no-store"
     return plan_recovery()
+
+
+from automatic_recovery_state_manager import discover_state
+
+@router.get("/recovery-state")
+def recovery_state(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return discover_state()
