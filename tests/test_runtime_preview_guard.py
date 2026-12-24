@@ -31,8 +31,11 @@ class RuntimePreviewGuardTests(unittest.TestCase):
         response = client.get("/api/runtime/recovery-state")
         self.assertEqual(response.status_code, 200)
         self.assertIs(response.json()["real_generation_enabled"], False)
-        for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD"):
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
             response = client.request(method, "/api/runtime/recovery-state")
             self.assertEqual(response.status_code, 405)
             self.assertEqual(response.json()["status"], "PREVIEW_WRITE_LOCKED")
+        head = client.head("/api/runtime/recovery-state")
+        self.assertEqual(head.status_code, 405)
+        self.assertEqual(head.content, b"")
         self.assertEqual(client.get("/api/runtime/recovery-state/extra").status_code, 403)
