@@ -1,0 +1,60 @@
+"""Approved subprocess probe of recovered packages; no service startup."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from runtime_compatibility_manager import plan_recovery
+from recovered_component_layout import SANDBOX
+
+PACKAGES = ("torch", "torchvision", "torchaudio", "numpy", "PIL", "safetensors",
+            "transformers", "tokenizers", "aiohttp", "yaml", "scipy", "einops",
+            "psutil", "tqdm", "av")
+
+PROBE = """
+import importlib, json, platform, sys
+sys.path.insert(0, sys.argv[1])
+packages = json.loads(sys.argv[2])
+checks = {}
+for name in packages:
+    try:
+        module = importlib.import_module(name)
+        checks[name] = True
+    except Exception:
+        checks[name] = False
+import torch
+print(json.dumps(dict(python=platform.python_version(), architecture=platform.machine(),
+    torch=str(torch.__version__), cuda=torch.version.cuda,
+    gpu_available=bool(torch.cuda.is_available()), probe_ok=True,
+    imports=checks)))
+"""
+
+def probe_recovered_runtime(layout, *, approved=False):
+    result = dict(status="APPROVAL_REQUIRED", runtime_compatible=False,
+                  imports_verified=False, production_recovery_allowed=False,
+                  services_started=False, real_generation_enabled=False)
+    if approved is not True:
+        return result
+    try:
+        if layout.get("status") != "LAYOUT_REVIEW_REQUIRED" or layout.get("layout_ready") is not True:
+            raise ValueError("LAYOUT_REQUIRED")
+        path = Path(layout["site_packages"])
+        if (path.resolve(strict=True) != path or not path.is_dir()
+                or path.parent.parent != SANDBOX or path.name != "site-packages"
+                or SANDBOX.resolve(strict=True) != SANDBOX):
+            raise ValueError("UNSAFE_PACKAGE_PATH")
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", HF_HUB_OFFLINE="1",
+                   TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1", PIP_NO_INDEX="1")
+        completed = subprocess.run([sys.executable, "-I", "-B", "-c", PROBE,
+                                    str(path), json.dumps(PACKAGES)],
+                                   cwd=str(path.parent), env=env, capture_output=True,
+                                   text=True, timeout=180, check=True)
+        evidence = json.loads(completed.stdout.splitlines()[-1])
+        imports_ok = evidence.get("imports") == dict.fromkeys(PACKAGES, True)
+        plan = plan_recovery(evidence)
+        compatible = imports_ok and plan["runtime_compatible"] is True
+        return dict(result, status="RUNTIME_VERIFIED" if compatible else plan["status"] if imports_ok else "IMPORT_REVIEW_REQUIRED",
+                    runtime_compatible=compatible, imports_verified=imports_ok,
+                    evidence=evidence)
+    except Exception:
+        return dict(result, status="RUNTIME_PROBE_REVIEW_REQUIRED")
