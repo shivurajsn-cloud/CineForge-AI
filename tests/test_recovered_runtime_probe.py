@@ -10,7 +10,7 @@ def test_approval(monkeypatch, approval):
     monkeypatch.setattr(probe.subprocess, "run", forbidden)
     assert probe.probe_recovered_runtime(None, approved=approval)["status"] == "APPROVAL_REQUIRED"
 
-@pytest.mark.parametrize("fault", [None, "cpu", "import", "path", "timeout"])
+@pytest.mark.parametrize("fault", [None, "cpu", "import", "path", "timeout", "outside_origin", "missing_origin"])
 def test_probe(monkeypatch, tmp_path, fault):
     root = tmp_path / "sandbox"
     path = root / "workspace" / "site-packages"
@@ -20,6 +20,18 @@ def test_probe(monkeypatch, tmp_path, fault):
                     torch="2.14.1+cu130", cuda="13.0",
                     gpu_available=fault != "cpu", probe_ok=True,
                     imports=dict.fromkeys(probe.PACKAGES, True))
+    origins = {}
+    for name in probe.PACKAGES:
+        origin = path / (name + ".py")
+        origin.write_text("# fixture")
+        origins[name] = str(origin)
+    evidence["origins"] = origins
+    if fault == "outside_origin":
+        outside = tmp_path / "outside.py"
+        outside.write_text("# fixture")
+        origins["torch"] = str(outside)
+    if fault == "missing_origin":
+        del origins["torch"]
     if fault == "import":
         evidence["imports"]["torchvision"] = False
     def run(args, **kwargs):
@@ -36,7 +48,8 @@ def test_probe(monkeypatch, tmp_path, fault):
     result = probe.probe_recovered_runtime(layout, approved=True)
     assert result["status"] == {None:"RUNTIME_VERIFIED", "cpu":"CPU_PREVIEW_ONLY",
         "import":"IMPORT_REVIEW_REQUIRED", "path":"RUNTIME_PROBE_REVIEW_REQUIRED",
-        "timeout":"RUNTIME_PROBE_REVIEW_REQUIRED"}[fault]
+        "timeout":"RUNTIME_PROBE_REVIEW_REQUIRED", "outside_origin":"IMPORT_REVIEW_REQUIRED",
+        "missing_origin":"IMPORT_REVIEW_REQUIRED"}[fault]
     assert result["runtime_compatible"] is (fault is None)
     assert result["services_started"] is False
     assert result["real_generation_enabled"] is False
