@@ -14,6 +14,8 @@ def coordinate_recovery(component_bytes=None):
                 and decision.get("read_only") is True
                 and decision.get("mock_only") is True
                 and decision.get("startup_allowed") is False
+                and decision.get("preview_ready") is False
+                and decision.get("approval_required") is True
                 and all(decision.get(k) is False for k in LOCKS)):
             return result
         status = decision.get("status")
