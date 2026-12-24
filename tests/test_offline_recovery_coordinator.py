@@ -3,7 +3,7 @@ import offline_recovery_coordinator as coordinator
 
 def decision(status="CPU_PREVIEW_ONLY", action="VERIFY_EXISTING_PREVIEW"):
     return dict(status=status, next_action=action, read_only=True, mock_only=True,
-                startup_allowed=False, **dict.fromkeys(coordinator.LOCKS, False))
+                startup_allowed=False, preview_ready=False, approval_required=True, **dict.fromkeys(coordinator.LOCKS, False))
 
 def readiness():
     return dict(status="ADDITIONAL_VALIDATION_REQUIRED", read_only=True, mock_only=True,
@@ -82,6 +82,21 @@ def test_probe_failure(monkeypatch, stage):
     def fail(*args):
         raise RuntimeError("probe failed")
     monkeypatch.setattr(coordinator, stage, fail)
+    result = coordinator.coordinate_recovery()
+    locked(result)
+    assert result["status"] == "MANUAL_REVIEW_REQUIRED"
+
+@pytest.mark.parametrize("key,value", [
+    ("approval_required", False), ("approval_required", None),
+    ("approval_required", 1), ("preview_ready", True),
+    ("preview_ready", None), ("preview_ready", 0),
+])
+def test_approval_and_preview_evidence(monkeypatch, key, value):
+    monkeypatch.setattr(coordinator, "discover_startup_decision",
+        lambda: dict(decision("GPU_RECOVERY_REQUIRED", "VERIFY_OFFLINE_RECOVERY_PLAN"), **{key:value}))
+    def forbidden(*args):
+        pytest.fail("Invalid approval evidence reached readiness")
+    monkeypatch.setattr(coordinator, "discover_readiness", forbidden)
     result = coordinator.coordinate_recovery()
     locked(result)
     assert result["status"] == "MANUAL_REVIEW_REQUIRED"
