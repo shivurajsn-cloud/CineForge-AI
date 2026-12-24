@@ -109,6 +109,10 @@ el('wan22-refresh').onclick=async()=>{
  }catch(e){el('wan22-status').textContent='Readiness check failed: '+e.message;}
  finally{wan22Checking=false;el('wan22-refresh').disabled=false;}
 };
+
+check();
+refreshCredits();
+</script><script>
 let recoveryBusy=false;
 async function checkRecoveryState(){
  if(recoveryBusy)return;
@@ -130,6 +134,4 @@ async function checkRecoveryState(){
 el('recovery-refresh').onclick=checkRecoveryState;
 checkRecoveryState();
 
-check();
-refreshCredits();
 </script></body></html>
