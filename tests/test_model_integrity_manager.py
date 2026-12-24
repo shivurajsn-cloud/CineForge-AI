@@ -4,9 +4,10 @@ from model_integrity_manager import verify_models
 
 
 def test_no_trusted_manifest():
-    result = verify_models()
-    assert result["model_integrity_verified"] is False
-    assert set(result["model_checks"].values()) == {"TRUSTED_CHECKSUM_REQUIRED"}
+    with patch("model_integrity_manager.TRUSTED_SHA256", {}):
+        result = verify_models()
+        assert result["model_integrity_verified"] is False
+        assert set(result["model_checks"].values()) == {"TRUSTED_CHECKSUM_REQUIRED"}
 
 
 def test_verified_fixture(tmp_path):
