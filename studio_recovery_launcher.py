@@ -14,10 +14,10 @@ import time
 import urllib.request
 
 REPO = "https://github.com/shivurajsn-cloud/CineForge-AI.git"
-REVISION = "5825264739c50670c41abe2d8206de11d595e8f6"
+REVISION = "ee2b057bb199ab8a7153f867f454dc1b5c47ee10"
 PORT = 7864
 PACKAGES = ("fastapi", "uvicorn", "httpx", "pydantic", "psutil", "PIL")
-ALLOWED = ("/studio", "/api/health", "/api/backend/status", "/api/runtime/status",
+ALLOWED = ("/studio", "/api/health", "/api/backend/status", "/api/runtime/status", "/api/runtime/recovery-state",
            "/api/gpu/fallback", "/api/credits/status", "/api/credits/expiry",
            "/api/spending-policy", "/api/image-to-video/candidates",
            "/api/image-to-video/wan22/readiness", "/api/image-to-video/wan22/weights")
@@ -52,7 +52,8 @@ def verify_source(root):
             and git(root, "status", "--porcelain") == ""
             and all((root / name).is_file() and not (root / name).is_symlink()
                     for name in ("app.py", "studio.html", "backend_status_api.py",
-                                 "runtime_status_api.py", "runtime_compatibility_manager.py")))
+                                 "runtime_status_api.py", "runtime_compatibility_manager.py",
+                                 "automatic_recovery_state_manager.py", "backend_connection_manager.py")))
 
 def process_listeners(process):
     method = getattr(process, "net_connections", None)
@@ -102,8 +103,24 @@ def verify_preview_http():
             and data.get("mock_only") is True
             and all(data.get(k) is False for k in false_flags)):
         return False
+    with opener.open(base + "/api/runtime/recovery-state", timeout=10) as response:
+        raw = response.read(1048577)
+        if response.status != 200 or len(raw) > 1048576:
+            return False
+        state = json.loads(raw)
+    actions = {"CPU_PREVIEW_ONLY": "KEEP_EXISTING_PREVIEW",
+               "GPU_RECOVERY_REQUIRED": "VERIFY_OFFLINE_RECOVERY_PLAN",
+               "ENGINE_IDENTITY_REVIEW": "VERIFY_EXISTING_ENGINE",
+               "MANUAL_REVIEW_REQUIRED": "REVIEW_EVIDENCE"}
+    if not (isinstance(state, dict) and state.get("read_only") is True
+            and state.get("mock_only") is True
+            and state.get("status") in actions
+            and state.get("next_action") == actions[state["status"]]
+            and all(state.get(k) is False for k in false_flags + (
+                "app_ready", "identity_verified", "recovery_allowed", "execution_ready"))):
+        return False
     with opener.open(base + "/studio", timeout=5) as response:
-        return response.status == 200 and b"Backend discovery" in response.read(1048576)
+        return response.status == 200 and b"Recovery status" in response.read(1048576)
 
 def git_blob_hash(raw):
     return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + bytes(1) + raw).hexdigest()
@@ -135,8 +152,7 @@ def verify_existing(evidence):
     raw = module.read_bytes()
     blob = git_blob_hash(raw)
     # Previously reviewed launcher blobs, or this exact launcher version.
-    if blob not in ("3316dc37f72cc0b6ae9473f445861a8b8f5a05f8",
-                    "c9620b9aa8fcc708ad8be638a93d48d4e44ad59c") and raw != Path(__file__).read_bytes():
+    if raw != Path(__file__).read_bytes():
         return None
     env = process.environ()
     expected = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
@@ -211,7 +227,8 @@ def recover(approved=False, source=None):
                     data = json.loads(response.read(1048576))
                 if (isinstance(data, dict) and data.get("read_only") is True
                         and data.get("mock_only") is True
-                        and data.get("real_generation_enabled") is False):
+                        and data.get("real_generation_enabled") is False
+                        and verify_preview_http()):
                     return dict(result, status="PREVIEW_READY", preview_ready=True, port=PORT, path="/studio")
             except (OSError, ValueError, psutil.Error):
                 pass
