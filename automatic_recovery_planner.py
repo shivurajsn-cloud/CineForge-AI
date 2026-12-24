@@ -52,3 +52,17 @@ def discover_recovery_plan():
         return build_recovery_plan(plan_recovery(), recovery_bridge_plan())
     except Exception:
         return build_recovery_plan(None, None)
+
+
+def discover_verified_recovery_plan():
+    """Hash pinned local archives on demand; never authorize execution."""
+    from backup_integrity_manager import verify_backups
+    try:
+        evidence = verify_backups()
+        checks = evidence["backup_checks"]
+        result = build_recovery_plan(plan_recovery(), recovery_bridge_plan(), checks)
+        return dict(result, backup_evidence_source="local_sha256",
+                    live_backup_verified=all(result["backup_checks"].values())
+                    and evidence.get("live_backup_verified") is True)
+    except Exception:
+        return build_recovery_plan(None, None)
