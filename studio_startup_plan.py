@@ -1,9 +1,17 @@
 """One-click preview orchestration; recovery remains planning only."""
 from automatic_recovery_planner import discover_recovery_plan, discover_verified_recovery_plan
 from studio_recovery_launcher import recover
+from recovery_execution_preflight import discover_preflight
 
 
-def startup(approved=False, source=None, verify_archives=False):
+def startup(approved=False, source=None, verify_archives=False, preflight_only=False):
+    if preflight_only is not False:
+        report = discover_preflight() if preflight_only is True else None
+        return dict(status="PREFLIGHT_ONLY" if report is not None else "PREFLIGHT_REVIEW_REQUIRED",
+                    preflight=report, preview_ready=False, recovery_allowed=False,
+                    real_generation_enabled=False, automatic_download_allowed=False,
+                    automatic_install_allowed=False, automatic_restart_allowed=False,
+                    overwrite_allowed=False, services_started=False)
     # Never invoke the existing launcher without explicit approval and local source.
     plan = (discover_verified_recovery_plan() if verify_archives is True
             else discover_recovery_plan())
@@ -37,5 +45,6 @@ if __name__ == "__main__":
     parser.add_argument("--approve-preview", action="store_true")
     parser.add_argument("--source")
     parser.add_argument("--verify-archives", action="store_true")
+    parser.add_argument("--preflight-only", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives)))
+    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives, args.preflight_only)))
