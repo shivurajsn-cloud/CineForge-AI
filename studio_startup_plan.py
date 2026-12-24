@@ -4,7 +4,19 @@ from studio_recovery_launcher import recover
 from recovery_execution_preflight import discover_preflight
 
 
-def startup(approved=False, source=None, verify_archives=False, preflight_only=False):
+from automatic_recovery_state_manager import discover_state
+
+
+def startup(approved=False, source=None, verify_archives=False, preflight_only=False, state_only=False):
+    if state_only is not False:
+        state = discover_state() if state_only is True else None
+        return dict(status="STATE_ONLY" if state is not None else "STATE_REVIEW_REQUIRED",
+                    recovery_state=state, preview_ready=False, read_only=True,
+                    mock_only=True, recovery_allowed=False, recovery_executed=False,
+                    execution_ready=False, services_started=False,
+                    real_generation_enabled=False, automatic_startup_enabled=False,
+                    automatic_download_allowed=False, automatic_install_allowed=False,
+                    automatic_restart_allowed=False, overwrite_allowed=False)
     if preflight_only is not False:
         report = discover_preflight() if preflight_only is True else None
         return dict(status="PREFLIGHT_ONLY" if report is not None else "PREFLIGHT_REVIEW_REQUIRED",
@@ -46,5 +58,6 @@ if __name__ == "__main__":
     parser.add_argument("--source")
     parser.add_argument("--verify-archives", action="store_true")
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--state-only", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives, args.preflight_only)))
+    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives, args.preflight_only, args.state_only)))
