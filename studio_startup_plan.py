@@ -6,9 +6,12 @@ from recovery_execution_preflight import discover_preflight
 
 from automatic_recovery_state_manager import discover_state
 from unified_startup_decision_manager import discover_startup_decision, build_decision
+from offline_recovery_coordinator import coordinate_recovery
 
 
-def startup(approved=False, source=None, verify_archives=False, preflight_only=False, state_only=False, decision_only=False):
+def startup(approved=False, source=None, verify_archives=False, preflight_only=False, state_only=False, decision_only=False, offline_recovery_only=False):
+    if offline_recovery_only is not False:
+        return coordinate_recovery() if offline_recovery_only is True else build_decision(None)
     if decision_only is not False:
         return discover_startup_decision() if decision_only is True else build_decision(None)
     if state_only is not False:
@@ -63,5 +66,6 @@ if __name__ == "__main__":
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--state-only", action="store_true")
     parser.add_argument("--decision-only", action="store_true")
+    parser.add_argument("--offline-recovery-only", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives, args.preflight_only, args.state_only, args.decision_only)))
+    print(json.dumps(startup(args.approve_preview, args.source, args.verify_archives, args.preflight_only, args.state_only, args.decision_only, args.offline_recovery_only)))
