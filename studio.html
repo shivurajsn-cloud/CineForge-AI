@@ -83,26 +83,6 @@ async function checkRuntimeStatus(){
 el('runtime-refresh').onclick=checkRuntimeStatus;
 checkRuntimeStatus();
 
-let recoveryBusy=false;
-async function checkRecoveryState(){
- if(recoveryBusy)return;
- recoveryBusy=true;el('recovery-refresh').disabled=true;
- el('recovery-status').textContent='Checking recovery state…';
- el('recovery-details').textContent='';
- try{
-  const response=await fetch('/api/runtime/recovery-state',{method:'GET',cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
-  if(!response.ok)throw Error('Unavailable');
-  const r=await response.json();
-  const locks=['app_ready','recovery_allowed','recovery_executed','execution_ready','identity_verified','connection_applied','services_started','automatic_startup_enabled','automatic_restart_allowed','automatic_install_allowed','automatic_download_allowed','overwrite_allowed','real_generation_enabled'];
-  const states={CPU_PREVIEW_ONLY:['CPU preview only','KEEP_EXISTING_PREVIEW','Keep existing preview'],GPU_RECOVERY_REQUIRED:['GPU recovery required','VERIFY_OFFLINE_RECOVERY_PLAN','Verify offline recovery plan'],ENGINE_IDENTITY_REVIEW:['Engine candidate — identity review required','VERIFY_EXISTING_ENGINE','Verify existing engine'],MANUAL_REVIEW_REQUIRED:['Manual review required','REVIEW_EVIDENCE','Review evidence']};
-  if(r.read_only!==true||r.mock_only!==true||!locks.every(k=>r[k]===false)||!Object.prototype.hasOwnProperty.call(states,r.status)||r.next_action!==states[r.status][1])throw Error('Unexpected recovery policy');
-  el('recovery-status').textContent=states[r.status][0];
-  el('recovery-details').textContent=['Next action: '+states[r.status][2],'Recovery execution locked.','Generation permission not granted.'].join('\n');
- }catch(e){el('recovery-status').textContent='Recovery state unavailable or safety review required';}
- finally{recoveryBusy=false;el('recovery-refresh').disabled=false;}
-}
-el('recovery-refresh').onclick=checkRecoveryState;
-checkRecoveryState();
 let wan22Checking=false;
 el('wan22-refresh').onclick=async()=>{
  if(wan22Checking)return;
@@ -129,6 +109,27 @@ el('wan22-refresh').onclick=async()=>{
  }catch(e){el('wan22-status').textContent='Readiness check failed: '+e.message;}
  finally{wan22Checking=false;el('wan22-refresh').disabled=false;}
 };
+let recoveryBusy=false;
+async function checkRecoveryState(){
+ if(recoveryBusy)return;
+ recoveryBusy=true;el('recovery-refresh').disabled=true;
+ el('recovery-status').textContent='Checking recovery state…';
+ el('recovery-details').textContent='';
+ try{
+  const response=await fetch('/api/runtime/recovery-state',{method:'GET',cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error('Unavailable');
+  const r=await response.json();
+  const locks=['app_ready','recovery_allowed','recovery_executed','execution_ready','identity_verified','connection_applied','services_started','automatic_startup_enabled','automatic_restart_allowed','automatic_install_allowed','automatic_download_allowed','overwrite_allowed','real_generation_enabled'];
+  const states={CPU_PREVIEW_ONLY:['CPU preview only','KEEP_EXISTING_PREVIEW','Keep existing preview'],GPU_RECOVERY_REQUIRED:['GPU recovery required','VERIFY_OFFLINE_RECOVERY_PLAN','Verify offline recovery plan'],ENGINE_IDENTITY_REVIEW:['Engine candidate — identity review required','VERIFY_EXISTING_ENGINE','Verify existing engine'],MANUAL_REVIEW_REQUIRED:['Manual review required','REVIEW_EVIDENCE','Review evidence']};
+  if(r.read_only!==true||r.mock_only!==true||!locks.every(k=>r[k]===false)||!Object.prototype.hasOwnProperty.call(states,r.status)||r.next_action!==states[r.status][1])throw Error('Unexpected recovery policy');
+  el('recovery-status').textContent=states[r.status][0];
+  el('recovery-details').textContent=['Next action: '+states[r.status][2],'Recovery execution locked.','Generation permission not granted.'].join('\n');
+ }catch(e){el('recovery-status').textContent='Recovery state unavailable or safety review required';}
+ finally{recoveryBusy=false;el('recovery-refresh').disabled=false;}
+}
+el('recovery-refresh').onclick=checkRecoveryState;
+checkRecoveryState();
+
 check();
 refreshCredits();
 </script></body></html>
