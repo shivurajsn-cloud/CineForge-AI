@@ -13,20 +13,25 @@ PACKAGES = ("torch", "torchvision", "torchaudio", "numpy", "PIL", "safetensors",
 
 PROBE = """
 import importlib, json, platform, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve(strict=True)
 sys.path.insert(0, sys.argv[1])
 packages = json.loads(sys.argv[2])
 checks = {}
+origins = {}
 for name in packages:
     try:
         module = importlib.import_module(name)
-        checks[name] = True
+        origin = Path(module.__file__).resolve(strict=True)
+        origins[name] = str(origin)
+        checks[name] = origin.is_relative_to(root)
     except Exception:
         checks[name] = False
 import torch
 print(json.dumps(dict(python=platform.python_version(), architecture=platform.machine(),
     torch=str(torch.__version__), cuda=torch.version.cuda,
     gpu_available=bool(torch.cuda.is_available()), probe_ok=True,
-    imports=checks)))
+    imports=checks, origins=origins)))
 """
 
 def probe_recovered_runtime(layout, *, approved=False):
@@ -50,7 +55,12 @@ def probe_recovered_runtime(layout, *, approved=False):
                                    cwd=str(path.parent), env=env, capture_output=True,
                                    text=True, timeout=180, check=True)
         evidence = json.loads(completed.stdout.splitlines()[-1])
-        imports_ok = evidence.get("imports") == dict.fromkeys(PACKAGES, True)
+        origins = evidence.get("origins", {})
+        imports_ok = (evidence.get("imports") == dict.fromkeys(PACKAGES, True)
+                      and isinstance(origins, dict) and set(origins) == set(PACKAGES)
+                      and all(isinstance(value, str) and Path(value).is_absolute()
+                              and Path(value).resolve(strict=True).is_relative_to(path)
+                              for value in origins.values()))
         plan = plan_recovery(evidence)
         compatible = imports_ok and plan["runtime_compatible"] is True
         return dict(result, status="RUNTIME_VERIFIED" if compatible else plan["status"] if imports_ok else "IMPORT_REVIEW_REQUIRED",
