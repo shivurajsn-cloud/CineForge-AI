@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "status": "PROVENANCE_REVIEW_REQUIRED",
+  "models": {
+    "unet": {
+      "path": "diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+      "size_bytes": 9999658848,
+      "sha256": null,
+      "source_revision": null,
+      "source_url": null
+    },
+    "text_encoder": {
+      "path": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "size_bytes": 6735906897,
+      "sha256": null,
+      "source_revision": null,
+      "source_url": null
+    },
+    "vae": {
+      "path": "vae/wan2.2_vae.safetensors",
+      "size_bytes": 1409400960,
+      "sha256": null,
+      "source_revision": null,
+      "source_url": null
+    }
+  },
+  "note": "Pending provenance record only. Not an authorization or trusted checksum source. Pin independently reviewed digests in model_integrity_manager.py."
+}
