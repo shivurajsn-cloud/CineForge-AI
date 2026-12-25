@@ -100,3 +100,46 @@ def test_authenticated_arm_transport(monkeypatch,fault):
     with pytest.raises(PermissionError):
         transport(PAYLOAD)
     assert calls==expected
+
+
+@pytest.mark.parametrize("ack,listener_ok",[
+    (b'{"armed":1}',True),
+    (b'{"armed":1.0}',True),
+    (b'{"armed":"true"}',True),
+    (b'{"armed":null}',True),
+    (b'{"armed":true,"extra":true}',True),
+    (b'{"armed":true}',False),
+    (b'{"armed":true}',True),
+])
+def test_strict_arm_and_listener(monkeypatch,ack,listener_ok):
+    calls=[]
+    checks=[]
+    class Response:
+        status=200
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,n): return ack if len(calls)==1 else b'{"prompt_id":"test"}'
+    class Opener:
+        def open(self,request,timeout):
+            calls.append(request.full_url)
+            return Response()
+    def verify():
+        checks.append("full")
+        return True
+    def listener():
+        checks.append("listener")
+        return listener_ok
+    verify.listener_only=listener
+    monkeypatch.setattr(module,"build_opener",lambda *args:Opener())
+    transport=make(require_arm=True,verify_target=verify)
+    valid=ack==b'{"armed":true}'
+    if valid and listener_ok:
+        assert transport(PAYLOAD)=={"prompt_id":"test"}
+    else:
+        with pytest.raises((RuntimeError,PermissionError)):
+            transport(PAYLOAD)
+    assert checks==(["full","listener"] if valid else ["full"])
+    assert calls==["http://127.0.0.1:8188/cineforge/arm"]+(
+        ["http://127.0.0.1:8188/prompt"] if valid and listener_ok else [])
+    with pytest.raises(PermissionError):
+        transport(PAYLOAD)
