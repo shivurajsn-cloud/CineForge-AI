@@ -44,8 +44,15 @@ def prepare_application(prompt,*,approved=False):
         return dict(result,status="APPLICATION_DEPENDENCIES_MISSING"),None
     if getattr(app.state,"verified_video_preview_attached",False):
         return dict(result,status="PREVIEW_ALREADY_ATTACHED"),None
-    execution=run_offline_generation(prompt,approved=True)
-    if execution.get("status")!="VIDEO_OUTPUT_VERIFIED" or execution.get("verified") is not True:
+    try:
+        execution=run_offline_generation(prompt,approved=True)
+    except Exception:
+        return dict(result,status="GENERATION_OUTCOME_UNKNOWN"),None
+    if not isinstance(execution,dict):
+        return dict(result,status="GENERATION_OUTCOME_UNKNOWN"),None
+    if execution.get("status")=="VIDEO_OUTPUT_VERIFIED" and execution.get("verified") is not True:
+        return dict(result,status="VIDEO_OUTPUT_REVIEW_REQUIRED",execution=execution),None
+    if execution.get("status")!="VIDEO_OUTPUT_VERIFIED":
         return dict(result,status=execution.get("status","GENERATION_REVIEW_REQUIRED"),execution=execution),None
     try:
         attach_verified_video_preview(app,execution,approved=True)
