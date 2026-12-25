@@ -32,6 +32,7 @@ def test_integration(monkeypatch,fault,expected):
     def transport(**kwargs):
         if fault=="transport": raise ValueError()
         assert kwargs["verify_target"]() is True
+        assert kwargs["require_arm"] is True
         assert kwargs["secret"]=="secret"
         assert kwargs["payload_sha256"]=="digest"
         return lambda payload: {}
