@@ -35,6 +35,16 @@ def bind_generation_target(layout, launch, *, approved=False):
                 and argv[5]==configuration and argv[6]==str(descriptor))
     if not matches():
         raise ValueError("PROCESS_MISMATCH")
+    def verify_listener():
+        try:
+            if not matches():
+                return False
+            listeners=[c for c in psutil.net_connections(kind="inet")
+                       if c.status==psutil.CONN_LISTEN and c.laddr.port==8188]
+            return (len(listeners)==1 and listeners[0].laddr.ip=="127.0.0.1"
+                    and listeners[0].pid==pid and matches())
+        except Exception:
+            return False
     def verify():
         try:
             if not matches():
@@ -45,4 +55,5 @@ def bind_generation_target(layout, launch, *, approved=False):
                     and evidence.get("pid")==pid and matches())
         except Exception:
             return False
+    verify.listener_only=verify_listener
     return verify
