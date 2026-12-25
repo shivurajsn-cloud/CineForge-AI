@@ -44,6 +44,7 @@ def test_hybrid_startup(monkeypatch,tmp_path,module,mode):
     monkeypatch.setattr(probe,"verify_engine_imports",verify)
     calls=[]
     def run(path,run_name):
+        assert verified==[packages]
         calls.append(path)
         assert sys.path[:2]==[str(source),str(packages)]
         assert str(system) in sys.path
