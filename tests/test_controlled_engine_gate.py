@@ -64,3 +64,31 @@ def test_expiry(monkeypatch):
     middleware=gate(approved=True)
     clock[0]+=60
     assert asyncio.run(middleware(request(),handler))==403
+
+
+@pytest.mark.parametrize("window",[0,-1,901,True,60.0,"900",None])
+def test_invalid_startup_window(window):
+    with pytest.raises(ValueError):
+        gate(approved=True,startup_window_seconds=window)
+
+@pytest.mark.parametrize("elapsed,expected",[(60,200),(899,200),(900,403),(901,403)])
+def test_bounded_startup_window(monkeypatch,elapsed,expected):
+    clock=[100]
+    monkeypatch.setattr(module.time,"monotonic",lambda:clock[0])
+    middleware=gate(approved=True,startup_window_seconds=900)
+    clock[0]+=elapsed
+    assert asyncio.run(middleware(request(),handler))==expected
+
+def test_reads_do_not_extend_window(monkeypatch):
+    clock=[100]
+    monkeypatch.setattr(module.time,"monotonic",lambda:clock[0])
+    middleware=gate(approved=True,startup_window_seconds=900)
+    clock[0]+=899
+    assert asyncio.run(middleware(request(method="GET",path="/queue"),handler))==200
+    clock[0]+=1
+    assert asyncio.run(middleware(request(),handler))==403
+
+def test_extended_window_still_single_use():
+    middleware=gate(approved=True,startup_window_seconds=900)
+    assert asyncio.run(middleware(request(),handler))==200
+    assert asyncio.run(middleware(request(),handler))==403
