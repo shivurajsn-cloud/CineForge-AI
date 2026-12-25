@@ -134,4 +134,34 @@ async function checkRecoveryState(){
 el('recovery-refresh').onclick=checkRecoveryState;
 checkRecoveryState();
 
+</script>
+<section aria-label="Verified video output" style="padding:16px;margin:16px;border:1px solid #666;border-radius:12px">
+<h2>Verified video output</h2>
+<p id="verified-preview-status" role="status">Checking preview availability…</p>
+<button type="button" id="verified-preview-refresh">Refresh preview status</button>
+<p><a id="verified-preview-open" hidden>Preview video</a> <a id="verified-preview-download" hidden>Download MP4</a></p>
+</section>
+<script>
+async function refreshVerifiedPreview(){
+ const status=document.getElementById('verified-preview-status');
+ const open=document.getElementById('verified-preview-open');
+ const download=document.getElementById('verified-preview-download');
+ const refresh=document.getElementById('verified-preview-refresh');
+ refresh.disabled=true;
+ for(const link of [open,download]){link.hidden=true;link.removeAttribute('href');}
+ try{
+  const response=await fetch('/api/backend/verified-preview',{cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error('Unavailable');
+  const r=await response.json();
+  if(r.read_only!==true||r.generation_started!==false)throw Error('Unexpected policy');
+  if(r.status==='VIDEO_PREVIEW_NOT_ATTACHED'){status.textContent='No verified video attached.';return;}
+  if(r.status!=='VIDEO_PREVIEW_READY'||r.preview_url!=='/verified-preview/'||r.download_url!=='/verified-preview/video?download=true')throw Error('Invalid preview');
+  open.href='/verified-preview/';download.href='/verified-preview/video?download=true';
+  open.hidden=false;download.hidden=false;
+  status.textContent='Verified video attached. Preview or download the MP4.';
+ }catch(e){status.textContent='Verified preview unavailable or review required.';}
+ finally{refresh.disabled=false;}
+}
+document.getElementById('verified-preview-refresh').onclick=refreshVerifiedPreview;
+refreshVerifiedPreview();
 </script></body></html>
