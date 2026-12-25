@@ -53,3 +53,29 @@ def test_probe(monkeypatch, tmp_path, fault):
     assert result["runtime_compatible"] is (fault is None)
     assert result["services_started"] is False
     assert result["real_generation_enabled"] is False
+
+@pytest.mark.parametrize("memory,passed", [
+    ({}, False),
+    ({"gpu_available": True, "total_bytes": 14*1024**3, "free_bytes": 4*1024**3}, True),
+    ({"gpu_available": True, "total_bytes": 14*1024**3, "free_bytes": 1}, False),
+    ({"gpu_available": True, "total_bytes": 1, "free_bytes": 2}, False)])
+def test_gpu_memory_integration(monkeypatch, tmp_path, memory, passed):
+    root = tmp_path / "sandbox"
+    path = root / "workspace" / "site-packages"
+    path.mkdir(parents=True)
+    monkeypatch.setattr(probe, "SANDBOX", root)
+    origins = {}
+    for name in probe.PACKAGES:
+        origin = path / (name + ".py")
+        origin.write_text("# fixture")
+        origins[name] = str(origin)
+    evidence = dict(python="3.13.18", architecture="x86_64",
+        torch="2.14.1+cu130", cuda="13.0", gpu_available=True, probe_ok=True,
+        imports=dict.fromkeys(probe.PACKAGES, True), origins=origins, gpu_memory=memory)
+    monkeypatch.setattr(probe.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=json.dumps(evidence)))
+    result = probe.probe_recovered_runtime(dict(status="LAYOUT_REVIEW_REQUIRED",
+        layout_ready=True, site_packages=str(path)), approved=True)
+    assert result["gpu_capacity_preliminary_passed"] is passed
+    assert result["gpu_capacity"]["capacity_verified"] is False
+    assert result["production_recovery_allowed"] is False
+    assert result["real_generation_enabled"] is False
