@@ -5,6 +5,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+SANDBOX = Path("/content/cineforge_recovery_tests")
+
 def verify_generation_output(layout, history, *, approved=False):
     result={"status":"VIDEO_OUTPUT_REVIEW_REQUIRED","verified":False}
     if approved is not True:
@@ -15,7 +17,7 @@ def verify_generation_output(layout, history, *, approved=False):
         source=Path(layout["source"])
         if not source.is_absolute() or source.resolve(strict=True)!=source or source.name!="ComfyUI":
             return result
-        if source.parent.parent!=Path("/content/cineforge_recovery_tests"):
+        if source.parent.parent!=SANDBOX:
             return result
         node=history["outputs"]["11"]
         items=node.get("videos",node.get("images"))
