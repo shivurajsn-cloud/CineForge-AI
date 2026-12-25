@@ -21,8 +21,9 @@ root = Path(sys.argv[1]).resolve(strict=True)
 sys.path.insert(0, sys.argv[1])
 packages = json.loads(sys.argv[2])
 system_roots = tuple(Path(p) for p in json.loads(sys.argv[3]))
+system_roots = tuple(p for p in system_roots if p.is_dir() and p.resolve() == p)
 for p in system_roots:
-    if p.is_dir() and p.resolve() == p and str(p) not in sys.path:
+    if str(p) not in sys.path:
         sys.path.append(str(p))
 checks = {}
 origins = {}
@@ -80,7 +81,8 @@ def probe_recovered_runtime(layout, *, approved=False):
                       and all(isinstance(value, str) and Path(value).is_absolute()
                               and Path(value).resolve(strict=True) == Path(value)
                               and (Path(value).is_relative_to(path) or
-                                   (name != "av" and any(Path(value).is_relative_to(Path(root)) for root in SYSTEM_ROOTS)))
+                                   (name != "av" and any(Path(root).is_dir() and Path(root).resolve() == Path(root)
+                                       and Path(value).is_relative_to(Path(root)) for root in SYSTEM_ROOTS)))
                               for name, value in origins.items()))
         plan = plan_recovery(evidence)
         compatible = imports_ok and plan["runtime_compatible"] is True
