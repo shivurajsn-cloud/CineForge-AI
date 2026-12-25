@@ -20,7 +20,8 @@ def test_target(tmp_path,monkeypatch,fault):
     source=tmp_path.resolve()
     packages=str(source/"site-packages")
     layout=dict(source=str(source),site_packages=packages)
-    launch=dict(status="GENERATION_ENGINE_AWAITING_VERIFICATION",process_spawned=True,pid=123)
+    launch=dict(status="GENERATION_ENGINE_AWAITING_VERIFICATION",process_spawned=True,pid=123,process_create_time=100,
+                configuration=str(source/"extra_model_paths.yaml"),handoff_descriptor=4)
     state=dict(started=100,running=True,cwd=str(source),argv=[sys.executable,"-B",
         str(Path(module.__file__).resolve().with_name("controlled_generation_engine_entry.py")),
         "--approved-single-generation-start",packages,str(source/"extra_model_paths.yaml"),"4"])
@@ -40,7 +41,7 @@ def test_target(tmp_path,monkeypatch,fault):
     if fault=="stopped": state["running"]=False
     if fault=="cwd": state["cwd"]=str(source.parent)
     for name,index in (("entry",2),("executable",0),("packages",4),("config",5),("fd",6)):
-        if fault==name: state["argv"][index]="invalid"
+        if fault==name: state["argv"][index]=str(source.parent/"extra_model_paths.yaml") if name=="config" else "5" if name=="fd" else "invalid"
     assert verify() is (fault is None)
 
 def test_missing_launch():
