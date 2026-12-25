@@ -35,6 +35,13 @@ def test_hybrid_startup(monkeypatch,tmp_path,module,mode):
         monkeypatch.setattr(module,"install_guard",lambda *a:None)
     monkeypatch.setattr(sys,"argv",args)
     monkeypatch.setitem(sys.modules,"aiohttp",SimpleNamespace(web=object()))
+    verified=[]
+    def verify(path):
+        assert path==packages
+        assert sys.path[:2]==[str(source),str(packages)]
+        verified.append(path)
+        return True
+    monkeypatch.setattr(probe,"verify_engine_imports",verify)
     calls=[]
     def run(path,run_name):
         calls.append(path)
