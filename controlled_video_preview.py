@@ -35,7 +35,7 @@ def create_video_preview(execution, *, approved=False):
         return await call_next(request)
     @app.get("/",response_class=HTMLResponse)
     def preview():
-        return '<!doctype html><html><meta name="viewport" content="width=device-width"><title>CineForge AI</title><h1>CineForge AI - Verified test video</h1><video controls playsinline preload="metadata" style="max-width:100%" src="/video"></video><p><a href="/video?download=true">Download MP4</a></p></html>'
+        return '<!doctype html><html><meta name="viewport" content="width=device-width"><title>CineForge AI</title><h1>CineForge AI - Verified test video</h1><video controls playsinline preload="metadata" style="max-width:100%" src="video"></video><p><a href="video?download=true">Download MP4</a></p></html>'
     @app.get("/video")
     def video(request: Request,download:bool=False):
         try:
