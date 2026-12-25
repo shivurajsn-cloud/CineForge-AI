@@ -92,3 +92,18 @@ def probe_recovered_runtime(layout, *, approved=False):
                     gpu_capacity_preliminary_passed=(compatible and review_gpu_capacity(evidence.get("gpu_memory")).get("preliminary_capacity_passed") is True))
     except Exception:
         return dict(result, status="RUNTIME_PROBE_REVIEW_REQUIRED")
+
+
+def verify_engine_imports(package_path):
+    """Fail closed on unexpected origins in the actual engine process."""
+    import importlib
+    root = Path(package_path).resolve(strict=True)
+    trusted = tuple(Path(p) for p in SYSTEM_ROOTS
+                    if Path(p).is_dir() and Path(p).resolve() == Path(p))
+    for name in PACKAGES:
+        module = importlib.import_module(name)
+        origin = Path(module.__file__).resolve(strict=True)
+        if not (origin.is_relative_to(root) or
+                (name != "av" and any(origin.is_relative_to(p) for p in trusted))):
+            raise ValueError("ENGINE_IMPORT_ORIGIN_REVIEW_REQUIRED:" + name)
+    return True
