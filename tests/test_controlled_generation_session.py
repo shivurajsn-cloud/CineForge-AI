@@ -70,9 +70,41 @@ def test_query(monkeypatch,fault):
             assert timeout==10
             return Response()
     monkeypatch.setattr(module,"build_opener",lambda *args:Opener())
-    session=module.GenerationReadSession(verify)
+    def full_verify():
+        return True
+    full_verify.listener_only=verify
+    session=module.GenerationReadSession(full_verify)
     if fault is None:
         assert session.query("/queue")=={}
     else:
         with pytest.raises(RuntimeError):
             session.query("/queue")
+
+
+def test_initial_full_verification_required():
+    def full(): return False
+    full.listener_only=lambda: True
+    with pytest.raises(RuntimeError):
+        module.GenerationReadSession(full)
+
+def test_full_and_lightweight_checks_separated(monkeypatch):
+    calls=[]
+    def full():
+        calls.append("full")
+        return True
+    def light():
+        calls.append("light")
+        return True
+    full.listener_only=light
+    class Response:
+        status=200
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,n): return b"{}"
+    class Opener:
+        def open(self,*args,**kwargs): return Response()
+    monkeypatch.setattr(module,"build_opener",lambda *args: Opener())
+    session=module.GenerationReadSession(full)
+    assert session.query("/queue")=={}
+    assert session.query("/system_stats")=={}
+    assert calls==["full","light","light","light","light"]
