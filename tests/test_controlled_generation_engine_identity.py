@@ -47,3 +47,35 @@ def test_target(tmp_path,monkeypatch,fault):
 def test_missing_launch():
     with pytest.raises(ValueError):
         module.bind_generation_target({}, {}, approved=True)
+
+
+@pytest.mark.parametrize("fault",[None,"missing","multiple","foreign_pid","external_ip","replaced","exception"])
+def test_lightweight_listener(tmp_path,monkeypatch,fault):
+    source=tmp_path.resolve()
+    packages=str(source/"site-packages")
+    config=str(source/"extra_model_paths.yaml")
+    layout=dict(source=str(source),site_packages=packages)
+    launch=dict(status="GENERATION_ENGINE_AWAITING_VERIFICATION",process_spawned=True,
+                pid=123,process_create_time=100,configuration=config,handoff_descriptor=4)
+    state=dict(started=100)
+    class Process:
+        def create_time(self): return state["started"]
+        def is_running(self): return True
+        def cwd(self): return str(source)
+        def cmdline(self):
+            return [sys.executable,"-B",str(Path(module.__file__).resolve().with_name(
+                "controlled_generation_engine_entry.py")),"--approved-single-generation-start",
+                packages,config,"4"]
+    def connections(**kwargs):
+        if fault=="exception": raise OSError("mock")
+        entry=SimpleNamespace(status="LISTEN",pid=999 if fault=="foreign_pid" else 123,
+            laddr=SimpleNamespace(port=8188,ip="0.0.0.0" if fault=="external_ip" else "127.0.0.1"))
+        if fault=="replaced": state["started"]=101
+        return [] if fault=="missing" else [entry,entry] if fault=="multiple" else [entry]
+    monkeypatch.setitem(sys.modules,"psutil",SimpleNamespace(Process=lambda pid:Process(),
+        CONN_LISTEN="LISTEN",net_connections=connections))
+    def forbidden(*args,**kwargs):
+        pytest.fail("Lightweight check must not invoke full verification")
+    monkeypatch.setattr(module,"verify_engine_identity",forbidden)
+    verify=module.bind_generation_target(layout,launch,approved=True)
+    assert verify.listener_only() is (fault is None)
