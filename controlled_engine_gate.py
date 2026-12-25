@@ -8,16 +8,18 @@ from threading import Lock
 READ_ONLY = frozenset(("/system_stats", "/object_info", "/queue"))
 MAX_PAYLOAD = 65536
 
-def build_generation_gate(web, *, secret, payload_sha256, approved=False):
+def build_generation_gate(web, *, secret, payload_sha256, approved=False, startup_window_seconds=60):
     if approved is not True:
         raise PermissionError("APPROVAL_REQUIRED")
     if not isinstance(secret, str) or not re.fullmatch(r"[0-9a-f]{64}", secret):
         raise ValueError("INVALID_SECRET")
     if not isinstance(payload_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", payload_sha256):
         raise ValueError("INVALID_DIGEST")
+    if type(startup_window_seconds) is not int or not 1 <= startup_window_seconds <= 900:
+        raise ValueError("INVALID_AUTHORIZATION_WINDOW")
     lock = Lock()
     used = False
-    expires = time.monotonic() + 60
+    expires = time.monotonic() + startup_window_seconds
 
     @web.middleware
     async def gate(request, handler):
