@@ -12,11 +12,14 @@ from controlled_wan22_job import prepare_test_job
 class GenerationReadSession(ReadOnlyEngineSession):
     def __init__(self, verifier):
         self._verifier=verifier
+        self._listener_verifier=getattr(verifier,"listener_only",verifier)
+        if self._verifier() is not True:
+            raise RuntimeError("ENGINE_REVIEW_REQUIRED")
 
     def query(self, endpoint):
         if endpoint not in ("/system_stats","/object_info","/queue"):
             raise PermissionError("ENGINE_ACCESS_LOCKED")
-        if self._verifier() is not True:
+        if self._listener_verifier() is not True:
             raise RuntimeError("ENGINE_REVIEW_REQUIRED")
         opener=build_opener(ProxyHandler({}),NoRedirect())
         with opener.open("http://127.0.0.1:8188"+endpoint,timeout=10) as response:
@@ -24,7 +27,7 @@ class GenerationReadSession(ReadOnlyEngineSession):
             if response.status!=200 or len(data)>32*1024**2:
                 raise RuntimeError("INVALID_ENGINE_RESPONSE")
         payload=json.loads(data)
-        if not isinstance(payload,dict) or self._verifier() is not True:
+        if not isinstance(payload,dict) or self._listener_verifier() is not True:
             raise RuntimeError("ENGINE_REVIEW_REQUIRED")
         return payload
 
