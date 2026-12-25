@@ -8,7 +8,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 from recovered_engine_discovery import NoRedirect
 
 class ControlledEngineTransport:
-    def __init__(self, *, secret, payload_sha256, verify_target, approved=False):
+    def __init__(self, *, secret, payload_sha256, verify_target, approved=False, require_arm=False):
         if approved is not True:
             raise PermissionError("APPROVAL_REQUIRED")
         if not isinstance(secret,str) or not re.fullmatch(r"[0-9a-f]{64}",secret):
@@ -17,6 +17,9 @@ class ControlledEngineTransport:
             raise ValueError("INVALID_DIGEST")
         if not callable(verify_target):
             raise ValueError("TARGET_VERIFIER_REQUIRED")
+        if type(require_arm) is not bool:
+            raise ValueError("INVALID_ARM_POLICY")
+        self._require_arm=require_arm
         self._secret=secret
         self._digest=payload_sha256
         self._verify_target=verify_target
@@ -39,6 +42,13 @@ class ControlledEngineTransport:
                 headers={"Authorization":"Bearer "+self._secret,"Content-Type":"application/json"})
             self._secret=None
             opener=build_opener(ProxyHandler({}),NoRedirect())
+            if self._require_arm:
+                arm=Request("http://127.0.0.1:8188/cineforge/arm",data=body,method="POST",
+                            headers=dict(request.header_items()))
+                with opener.open(arm,timeout=15) as response:
+                    data=response.read(65537)
+                    if response.status!=200 or len(data)>65536 or json.loads(data)!={"armed":True}:
+                        raise RuntimeError("ARM_NOT_CONFIRMED")
             with opener.open(request,timeout=15) as response:
                 data=response.read(65537)
                 if response.status!=200 or len(data)>65536:
