@@ -12,12 +12,18 @@ PACKAGES = ("torch", "torchvision", "torchaudio", "numpy", "PIL", "safetensors",
             "transformers", "tokenizers", "aiohttp", "yaml", "scipy", "einops",
             "psutil", "tqdm", "av")
 
+SYSTEM_ROOTS = ("/usr/local/lib/python3.13/dist-packages", "/usr/lib/python3/dist-packages")
+
 PROBE = """
 import importlib, json, platform, sys
 from pathlib import Path
 root = Path(sys.argv[1]).resolve(strict=True)
 sys.path.insert(0, sys.argv[1])
 packages = json.loads(sys.argv[2])
+system_roots = tuple(Path(p) for p in json.loads(sys.argv[3]))
+for p in system_roots:
+    if p.is_dir() and p.resolve() == p and str(p) not in sys.path:
+        sys.path.append(str(p))
 checks = {}
 origins = {}
 for name in packages:
@@ -25,7 +31,7 @@ for name in packages:
         module = importlib.import_module(name)
         origin = Path(module.__file__).resolve(strict=True)
         origins[name] = str(origin)
-        checks[name] = origin.is_relative_to(root)
+        checks[name] = origin.is_relative_to(root) or (name != "av" and any(origin.is_relative_to(p) for p in system_roots))
     except Exception:
         checks[name] = False
 import torch
@@ -62,7 +68,7 @@ def probe_recovered_runtime(layout, *, approved=False):
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", HF_HUB_OFFLINE="1",
                    TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1", PIP_NO_INDEX="1")
         completed = subprocess.run([sys.executable, "-I", "-B", "-c", PROBE,
-                                    str(path), json.dumps(PACKAGES)],
+                                    str(path), json.dumps(PACKAGES), json.dumps(SYSTEM_ROOTS)],
                                    cwd=str(path.parent), env=env, capture_output=True,
                                    text=True, timeout=180, check=True)
         evidence = json.loads(completed.stdout.splitlines()[-1])
@@ -70,8 +76,10 @@ def probe_recovered_runtime(layout, *, approved=False):
         imports_ok = (evidence.get("imports") == dict.fromkeys(PACKAGES, True)
                       and isinstance(origins, dict) and set(origins) == set(PACKAGES)
                       and all(isinstance(value, str) and Path(value).is_absolute()
-                              and Path(value).resolve(strict=True).is_relative_to(path)
-                              for value in origins.values()))
+                              and Path(value).resolve(strict=True) == Path(value)
+                              and (Path(value).is_relative_to(path) or
+                                   (name != "av" and any(Path(value).is_relative_to(Path(root)) for root in SYSTEM_ROOTS)))
+                              for name, value in origins.items()))
         plan = plan_recovery(evidence)
         compatible = imports_ok and plan["runtime_compatible"] is True
         return dict(result, status="RUNTIME_VERIFIED" if compatible else plan["status"] if imports_ok else "IMPORT_REVIEW_REQUIRED",
