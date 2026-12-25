@@ -81,7 +81,7 @@ def test_gpu_memory_integration(monkeypatch, tmp_path, memory, passed):
     assert result["real_generation_enabled"] is False
 
 
-@pytest.mark.parametrize("fault",[None,"system_av","outside","symlink","numeric_check"])
+@pytest.mark.parametrize("fault",[None,"system_av","outside","symlink","numeric_check","symlink_root","missing_root"])
 def test_hybrid_origins(monkeypatch,tmp_path,fault):
     root=tmp_path/"sandbox"
     path=root/"workspace"/"site-packages"
@@ -108,13 +108,18 @@ def test_hybrid_origins(monkeypatch,tmp_path,fault):
             origins["torch"]=str(link)
         else:
             origins["torch"]=str(outside)
+    if fault in ("symlink_root","missing_root"):
+        alias=tmp_path/"untrusted_root"
+        if fault=="symlink_root":
+            alias.symlink_to(system,target_is_directory=True)
+        monkeypatch.setattr(probe,"SYSTEM_ROOTS",(str(alias),))
     evidence=dict(python="3.13.18",architecture="x86_64",
         torch="2.14.1+cu130",cuda="13.0",gpu_available=True,probe_ok=True,
         imports=dict.fromkeys(probe.PACKAGES,True),origins=origins)
     if fault=="numeric_check":
         evidence["imports"]["torch"]=1
     def run(args,**kwargs):
-        assert json.loads(args[-1])==[str(system)]
+        assert json.loads(args[-1])==list(probe.SYSTEM_ROOTS)
         return SimpleNamespace(stdout=json.dumps(evidence))
     monkeypatch.setattr(probe.subprocess,"run",run)
     result=probe.probe_recovered_runtime(dict(status="LAYOUT_REVIEW_REQUIRED",
