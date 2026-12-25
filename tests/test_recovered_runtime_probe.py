@@ -126,3 +126,34 @@ def test_hybrid_origins(monkeypatch,tmp_path,fault):
         layout_ready=True,site_packages=str(path)),approved=True)
     assert result["runtime_compatible"] is (fault is None)
     assert result["real_generation_enabled"] is False
+
+
+@pytest.mark.parametrize("fault",[None,"system_av","outside","missing"])
+def test_actual_engine_import_origins(monkeypatch,tmp_path,fault):
+    import importlib
+    root=tmp_path/"recovered"
+    system=tmp_path/"system"
+    root.mkdir()
+    system.mkdir()
+    monkeypatch.setattr(probe,"SYSTEM_ROOTS",(str(system),))
+    origins={}
+    for name in probe.PACKAGES:
+        path=(root if name=="av" else system)/(name+".py")
+        path.write_text("# fixture")
+        origins[name]=path
+    if fault=="system_av":
+        origins["av"]=system/"av.py"
+        origins["av"].touch()
+    if fault=="outside":
+        origins["torch"]=tmp_path/"outside.py"
+        origins["torch"].touch()
+    def load(name):
+        if fault=="missing" and name=="av":
+            raise ImportError("missing fixture")
+        return SimpleNamespace(__file__=str(origins[name]))
+    monkeypatch.setattr(importlib,"import_module",load)
+    if fault is None:
+        assert probe.verify_engine_imports(root) is True
+    else:
+        with pytest.raises((ValueError,ImportError)):
+            probe.verify_engine_imports(root)
