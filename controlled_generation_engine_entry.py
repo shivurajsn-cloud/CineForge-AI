@@ -6,7 +6,7 @@ from controlled_engine_handoff import receive_handoff
 from controlled_engine_gate import build_generation_gate
 
 def install_generation_guard(web, config):
-    gate = build_generation_gate(web, approved=True, startup_window_seconds=900, **config)
+    gate = build_generation_gate(web, approved=True, startup_window_seconds=900, require_arm=True, **config)
     original = web.Application.__init__
     def guarded_init(self, *args, **kwargs):
         if args:
