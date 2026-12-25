@@ -360,3 +360,30 @@ app.include_router(backend_status_router)
 # Runtime compatibility reporting only; no recovery or generation actions.
 from runtime_status_api import router as runtime_status_router
 app.include_router(runtime_status_router)
+
+
+# A trusted local launcher may attach a verified read-only session before serving.
+# HTTP requests cannot create or start an engine session.
+def attach_recovered_engine_session(application, session):
+    from recovered_engine_session import ReadOnlyEngineSession
+    if not isinstance(session, ReadOnlyEngineSession):
+        raise TypeError("READ_ONLY_SESSION_REQUIRED")
+    application.state.recovered_engine_session = session
+
+@app.get('/api/backend/recovered-session')
+def recovered_session_status(request: Request):
+    result = dict(status="SESSION_NOT_ATTACHED", read_only=True,
+                  connection_applied=False, real_generation_enabled=False)
+    session = getattr(request.app.state, "recovered_engine_session", None)
+    if session is None:
+        return result
+    try:
+        queue = session.query("/queue")
+        running = queue.get("queue_running")
+        pending = queue.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            raise ValueError("INVALID_QUEUE")
+        return dict(result, status="READ_ONLY_SESSION_READY", connection_applied=True,
+                    running_count=len(running), pending_count=len(pending))
+    except Exception:
+        return dict(result, status="SESSION_REVIEW_REQUIRED")
