@@ -26,13 +26,15 @@ def main():
         if path.resolve(strict=True)!=path or path.parent.parent!=SANDBOX or path.name!=name:
             raise SystemExit("UNSAFE_PATH")
     config=receive_handoff(int(sys.argv[4]),approved=True)
-    from recovered_runtime_probe import SYSTEM_ROOTS
+    from recovered_runtime_probe import SYSTEM_ROOTS, verify_engine_imports
     for root in SYSTEM_ROOTS:
         system_path = Path(root)
         if system_path.is_dir() and system_path.resolve() == system_path and root not in sys.path:
             sys.path.append(root)
     sys.path.insert(0,str(packages))
     sys.path.insert(0,str(source))
+    if verify_engine_imports(packages) is not True:
+        raise SystemExit("ENGINE_IMPORT_REVIEW_REQUIRED")
     from aiohttp import web
     install_generation_guard(web,config)
     del config
