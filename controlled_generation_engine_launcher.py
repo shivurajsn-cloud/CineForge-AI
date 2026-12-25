@@ -57,8 +57,15 @@ def launch_generation_engine(layout, prompt, *, approved=False):
                     "--approved-single-generation-start",layout["site_packages"],config["configuration"],str(fd)],
                     cwd=str(source),env=env,stdin=subprocess.DEVNULL,stdout=stream,
                     stderr=subprocess.STDOUT,start_new_session=True,pass_fds=(fd,))
+            try:
+                started=psutil.Process(process.pid).create_time()
+            except Exception:
+                return dict(result,status="SPAWNED_IDENTITY_REVIEW_REQUIRED",process_spawned=True,
+                            pid=process.pid,log=str(log)),None
             return dict(result,status="GENERATION_ENGINE_AWAITING_VERIFICATION",
-                        process_spawned=True,pid=process.pid,log=str(log)),private
+                        process_spawned=True,pid=process.pid,log=str(log),
+                        process_create_time=started,configuration=config["configuration"],
+                        handoff_descriptor=fd),private
     except Exception:
         return dict(result,status="GENERATION_STARTUP_REVIEW_REQUIRED"),None
     finally:
