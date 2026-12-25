@@ -8,7 +8,7 @@ from threading import Lock
 READ_ONLY = frozenset(("/system_stats", "/object_info", "/queue"))
 MAX_PAYLOAD = 65536
 
-def build_generation_gate(web, *, secret, payload_sha256, approved=False, startup_window_seconds=60):
+def build_generation_gate(web, *, secret, payload_sha256, approved=False, startup_window_seconds=60, require_arm=False):
     if approved is not True:
         raise PermissionError("APPROVAL_REQUIRED")
     if not isinstance(secret, str) or not re.fullmatch(r"[0-9a-f]{64}", secret):
@@ -17,18 +17,21 @@ def build_generation_gate(web, *, secret, payload_sha256, approved=False, startu
         raise ValueError("INVALID_DIGEST")
     if type(startup_window_seconds) is not int or not 1 <= startup_window_seconds <= 900:
         raise ValueError("INVALID_AUTHORIZATION_WINDOW")
+    if type(require_arm) is not bool:
+        raise ValueError("INVALID_ARM_POLICY")
     lock = Lock()
+    armed_until = None
     used = False
     expires = time.monotonic() + startup_window_seconds
 
     @web.middleware
     async def gate(request, handler):
-        nonlocal used
+        nonlocal used, armed_until
         def denied():
             return web.json_response({"error":"ENGINE_ACCESS_LOCKED"}, status=403)
         if request.method == "GET" and request.path in READ_ONLY:
             return await handler(request)
-        if request.method != "POST" or request.path != "/prompt":
+        if request.method != "POST" or request.path not in ("/prompt", "/cineforge/arm"):
             return denied()
         token = request.headers.get("Authorization", "")
         if not token.isascii() or not hmac.compare_digest(token, "Bearer " + secret):
@@ -44,6 +47,13 @@ def build_generation_gate(web, *, secret, payload_sha256, approved=False, startu
             return denied()
         with lock:
             if used or time.monotonic() >= expires:
+                return denied()
+            if request.path == "/cineforge/arm":
+                if not require_arm or armed_until is not None:
+                    return denied()
+                armed_until = min(expires, time.monotonic() + 60)
+                return web.json_response({"armed": True}, status=200)
+            if require_arm and (armed_until is None or time.monotonic() >= armed_until):
                 return denied()
             used = True
         return await handler(request)
