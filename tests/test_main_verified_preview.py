@@ -1,4 +1,6 @@
 import asyncio
+import re
+from urllib.parse import urljoin
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -53,6 +55,14 @@ def test_main_preview_routes(studio,case):
                 response=await client.get("/verified-preview/")
                 assert response.status_code==200
                 assert "<video" in response.text
+                for attribute in ("src","href"):
+                    link=re.search(attribute+r'="([^"]+)"',response.text).group(1)
+                    target=urljoin(str(response.url),link)
+                    assert target.startswith("http://127.0.0.1/verified-preview/video")
+                    media=await client.get(target)
+                    assert media.status_code==200
+                    assert media.content==b"0123456789"
+                    assert media.headers["content-disposition"].startswith("inline" if attribute=="src" else "attachment")
             elif case=="download":
                 response=await client.get("/verified-preview/video?download=true")
                 assert response.status_code==200
