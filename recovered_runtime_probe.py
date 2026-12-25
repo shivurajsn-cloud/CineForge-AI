@@ -6,6 +6,7 @@ import subprocess
 import sys
 from runtime_compatibility_manager import plan_recovery
 from recovered_component_layout import SANDBOX
+from recovered_gpu_capacity import review_gpu_capacity
 
 PACKAGES = ("torch", "torchvision", "torchaudio", "numpy", "PIL", "safetensors",
             "transformers", "tokenizers", "aiohttp", "yaml", "scipy", "einops",
@@ -28,10 +29,20 @@ for name in packages:
     except Exception:
         checks[name] = False
 import torch
+memory = {}
+if torch.cuda.is_available() and all(checks.values()):
+    try:
+        device = torch.cuda.current_device()
+        free, total = torch.cuda.mem_get_info(device)
+        memory = dict(gpu_available=True, device_index=device,
+                      device_name=torch.cuda.get_device_name(device),
+                      total_bytes=int(total), free_bytes=int(free))
+    except Exception:
+        memory = {}
 print(json.dumps(dict(python=platform.python_version(), architecture=platform.machine(),
     torch=str(torch.__version__), cuda=torch.version.cuda,
     gpu_available=bool(torch.cuda.is_available()), probe_ok=True,
-    imports=checks, origins=origins)))
+    imports=checks, origins=origins, gpu_memory=memory)))
 """
 
 def probe_recovered_runtime(layout, *, approved=False):
@@ -65,6 +76,7 @@ def probe_recovered_runtime(layout, *, approved=False):
         compatible = imports_ok and plan["runtime_compatible"] is True
         return dict(result, status="RUNTIME_VERIFIED" if compatible else plan["status"] if imports_ok else "IMPORT_REVIEW_REQUIRED",
                     runtime_compatible=compatible, imports_verified=imports_ok,
-                    evidence=evidence)
+                    evidence=evidence, gpu_capacity=review_gpu_capacity(evidence.get("gpu_memory")),
+                    gpu_capacity_preliminary_passed=(compatible and review_gpu_capacity(evidence.get("gpu_memory")).get("preliminary_capacity_passed") is True))
     except Exception:
         return dict(result, status="RUNTIME_PROBE_REVIEW_REQUIRED")
