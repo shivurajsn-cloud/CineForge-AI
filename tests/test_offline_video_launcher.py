@@ -11,7 +11,9 @@ import offline_video_launcher as launcher
     ("attached","PREVIEW_ALREADY_ATTACHED"),
     ("cpu","CPU_PREVIEW_ONLY"),
     ("failed","GENERATION_FAILED"),
-    ("unverified","VIDEO_OUTPUT_VERIFIED"),
+    ("unverified","VIDEO_OUTPUT_REVIEW_REQUIRED"),
+    ("exception","GENERATION_OUTCOME_UNKNOWN"),
+    ("malformed","GENERATION_OUTCOME_UNKNOWN"),
     ("attach_error","PREVIEW_ATTACHMENT_REVIEW_REQUIRED"),
     ("success","PREVIEW_PREPARED"),
 ])
@@ -25,6 +27,8 @@ def test_prepare(monkeypatch,case,expected):
         assert approved is True
         assert prompt=="test"
         calls.append("generate")
+        if case=="exception": raise RuntimeError()
+        if case=="malformed": return None
         return {"status":{"cpu":"CPU_PREVIEW_ONLY","failed":"GENERATION_FAILED"}.get(case,"VIDEO_OUTPUT_VERIFIED"),
                 "verified":case in ("success","attach_error")}
     def attach(target,execution,*,approved):
