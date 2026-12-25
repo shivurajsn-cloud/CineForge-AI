@@ -59,3 +59,44 @@ def test_transport(monkeypatch,fault):
         with pytest.raises(PermissionError):
             transport(PAYLOAD)
         assert len(calls)==1
+
+
+@pytest.mark.parametrize("fault",[None,"timeout","status","size","json","denied","identity"])
+def test_authenticated_arm_transport(monkeypatch,fault):
+    calls=[]
+    class Response:
+        def __init__(self,arm): self.arm=arm
+        @property
+        def status(self): return 403 if self.arm and fault=="status" else 200
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,n):
+            assert n==65537
+            if not self.arm: return b'{"prompt_id":"test"}'
+            if fault=="size": return b"x"*n
+            if fault=="json": return b"[]"
+            if fault=="denied": return b'{"armed":false}'
+            return b'{"armed":true}'
+    class Opener:
+        def open(self,request,timeout):
+            calls.append(request.full_url)
+            assert request.get_method()=="POST"
+            assert request.get_header("Authorization")=="Bearer "+SECRET
+            assert request.data==PAYLOAD.encode()
+            assert timeout==15
+            arm=request.full_url.endswith("/cineforge/arm")
+            if arm and fault=="timeout": raise TimeoutError()
+            return Response(arm)
+    monkeypatch.setattr(module,"build_opener",lambda *args:Opener())
+    transport=make(require_arm=True,verify_target=lambda: fault!="identity")
+    if fault is None:
+        assert transport(PAYLOAD)=={"prompt_id":"test"}
+    else:
+        with pytest.raises((RuntimeError,TimeoutError,PermissionError)):
+            transport(PAYLOAD)
+    expected=[] if fault=="identity" else ["http://127.0.0.1:8188/cineforge/arm"]
+    if fault is None: expected.append("http://127.0.0.1:8188/prompt")
+    assert calls==expected
+    with pytest.raises(PermissionError):
+        transport(PAYLOAD)
+    assert calls==expected
