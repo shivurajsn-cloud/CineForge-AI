@@ -47,7 +47,7 @@ def submit_generation_session(layout, launch, private, prompt, *, approved=False
         if grant.get("status")!="LOCAL_APPROVAL_CREATED" or grant.get("payload")!=job["payload"]:
             return dict(result,status="GENERATION_AUTHORIZATION_REVIEW_REQUIRED")
         transport=ControlledEngineTransport(secret=private["secret"],payload_sha256=job["payload_sha256"],
-                                           verify_target=verifier,approved=True)
+                                           verify_target=verifier,approved=True,require_arm=True)
     except Exception:
         return dict(result,status="GENERATION_SESSION_REVIEW_REQUIRED")
     return submit_approved_job(session,authorization,grant,transport,approved=True)
