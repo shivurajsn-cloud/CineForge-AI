@@ -387,3 +387,23 @@ def recovered_session_status(request: Request):
                     running_count=len(running), pending_count=len(pending))
     except Exception:
         return dict(result, status="SESSION_REVIEW_REQUIRED")
+
+
+# Trusted local operator attachment only; no HTTP generation or recovery action.
+def attach_verified_video_preview(application, execution, *, approved=False):
+    from controlled_video_preview import create_video_preview
+    if approved is not True:
+        raise PermissionError("APPROVAL_REQUIRED")
+    if getattr(application.state, "verified_video_preview_attached", False):
+        raise RuntimeError("VIDEO_PREVIEW_ALREADY_ATTACHED")
+    preview = create_video_preview(execution, approved=True)
+    application.mount("/verified-preview", preview, name="verified_video_preview")
+    application.state.verified_video_preview_attached = True
+
+@app.get("/api/backend/verified-preview")
+def verified_preview_status(request: Request):
+    attached = getattr(request.app.state, "verified_video_preview_attached", False) is True
+    return {"status": "VIDEO_PREVIEW_READY" if attached else "VIDEO_PREVIEW_NOT_ATTACHED",
+            "preview_url": "/verified-preview/" if attached else None,
+            "download_url": "/verified-preview/video?download=true" if attached else None,
+            "read_only": True, "generation_started": False}
