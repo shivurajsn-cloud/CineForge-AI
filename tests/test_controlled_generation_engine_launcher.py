@@ -37,7 +37,7 @@ def test_launch(tmp_path,monkeypatch,fault,expected):
     def connections(**kwargs):
         checks.append(1)
         return [SimpleNamespace(laddr=SimpleNamespace(port=8188))] if fault=="busy" or (fault=="late_busy" and len(checks)>1) else []
-    monkeypatch.setitem(sys.modules,"psutil",SimpleNamespace(net_connections=connections))
+    monkeypatch.setitem(sys.modules,"psutil",SimpleNamespace(net_connections=connections, Process=lambda pid: SimpleNamespace(create_time=lambda: 100.0)))
     calls=[]
     received=[]
     def spawn(argv,**kwargs):
@@ -60,6 +60,9 @@ def test_launch(tmp_path,monkeypatch,fault,expected):
         assert report["process_spawned"] is True
         assert private==received[0]
         assert report["pid"]==12345
+        assert report["process_create_time"]==100.0
+        assert report["configuration"]==str(root/"config"/"extra_model_paths.yaml")
+        assert report["handoff_descriptor"]==calls[0]
     else:
         assert report["process_spawned"] is False
         assert private is None
