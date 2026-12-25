@@ -1,4 +1,6 @@
 """One-shot engine middleware; not installed in the existing read-only engine."""
+import json
+import uuid
 import hashlib
 import hmac
 import re
@@ -22,15 +24,26 @@ def build_generation_gate(web, *, secret, payload_sha256, approved=False, startu
     lock = Lock()
     armed_until = None
     used = False
+    accepted_id = None
+    history_until = 0
     expires = time.monotonic() + startup_window_seconds
 
     @web.middleware
     async def gate(request, handler):
-        nonlocal used, armed_until
+        nonlocal used, armed_until, accepted_id, history_until
         def denied():
             return web.json_response({"error":"ENGINE_ACCESS_LOCKED"}, status=403)
         if request.method == "GET" and request.path in READ_ONLY:
             return await handler(request)
+        if request.method == "GET" and request.path.startswith("/history/"):
+            token = request.headers.get("Authorization", "")
+            with lock:
+                allowed = (require_arm and accepted_id is not None
+                           and request.path == "/history/" + accepted_id
+                           and not getattr(request, "query_string", "")
+                           and time.monotonic() < history_until
+                           and token.isascii() and hmac.compare_digest(token, "Bearer " + secret))
+            return await handler(request) if allowed else denied()
         if request.method != "POST" or request.path not in ("/prompt", "/cineforge/arm"):
             return denied()
         token = request.headers.get("Authorization", "")
@@ -56,5 +69,17 @@ def build_generation_gate(web, *, secret, payload_sha256, approved=False, startu
             if require_arm and (armed_until is None or time.monotonic() >= armed_until):
                 return denied()
             used = True
-        return await handler(request)
+        response = await handler(request)
+        if require_arm:
+            try:
+                if response.status == 200 and len(response.body) <= MAX_PAYLOAD:
+                    data = json.loads(response.body)
+                    candidate = data["prompt_id"]
+                    if type(candidate) is str and str(uuid.UUID(candidate)) == candidate and data.get("node_errors") == {}:
+                        with lock:
+                            accepted_id = candidate
+                            history_until = time.monotonic() + 3600
+            except (AttributeError, TypeError, ValueError, KeyError):
+                pass
+        return response
     return gate
