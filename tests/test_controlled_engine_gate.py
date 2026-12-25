@@ -92,3 +92,38 @@ def test_extended_window_still_single_use():
     middleware=gate(approved=True,startup_window_seconds=900)
     assert asyncio.run(middleware(request(),handler))==200
     assert asyncio.run(middleware(request(),handler))==403
+
+
+@pytest.mark.parametrize("elapsed,expected",[(0,200),(59,200),(60,403),(61,403)])
+def test_required_arm_expiry(monkeypatch,elapsed,expected):
+    clock=[100]
+    monkeypatch.setattr(module.time,"monotonic",lambda:clock[0])
+    middleware=gate(approved=True,startup_window_seconds=900,require_arm=True)
+    async def run():
+        assert await middleware(request(),handler)==403
+        assert await middleware(request(path="/cineforge/arm"),handler)==200
+        assert await middleware(request(path="/cineforge/arm"),handler)==403
+        clock[0]+=elapsed
+        assert await middleware(request(),handler)==expected
+        assert await middleware(request(),handler)==403
+    asyncio.run(run())
+
+def test_arm_authentication_and_digest():
+    middleware=gate(approved=True,startup_window_seconds=900,require_arm=True)
+    async def wrong_body(): return b"x"*len(BODY)
+    async def run():
+        assert await middleware(request(path="/cineforge/arm",headers={}),handler)==403
+        assert await middleware(request(path="/cineforge/arm",read=wrong_body),handler)==403
+        assert await middleware(request(),handler)==403
+        assert await middleware(request(path="/cineforge/arm"),handler)==200
+        assert await middleware(request(),handler)==200
+    asyncio.run(run())
+
+def test_arm_cannot_extend_startup_expiry(monkeypatch):
+    clock=[100]
+    monkeypatch.setattr(module.time,"monotonic",lambda:clock[0])
+    middleware=gate(approved=True,startup_window_seconds=900,require_arm=True)
+    clock[0]+=899
+    assert asyncio.run(middleware(request(path="/cineforge/arm"),handler))==200
+    clock[0]+=1
+    assert asyncio.run(middleware(request(),handler))==403
