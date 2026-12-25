@@ -47,8 +47,14 @@ class ControlledEngineTransport:
                             headers=dict(request.header_items()))
                 with opener.open(arm,timeout=15) as response:
                     data=response.read(65537)
-                    if response.status!=200 or len(data)>65536 or json.loads(data)!={"armed":True}:
+                    if response.status!=200 or len(data)>65536:
                         raise RuntimeError("ARM_NOT_CONFIRMED")
+                    ack=json.loads(data)
+                    if type(ack) is not dict or set(ack)!={"armed"} or ack["armed"] is not True:
+                        raise RuntimeError("ARM_NOT_CONFIRMED")
+                listener=getattr(self._verify_target,"listener_only",self._verify_target)
+                if listener() is not True:
+                    raise PermissionError("TARGET_REVIEW_REQUIRED")
             with opener.open(request,timeout=15) as response:
                 data=response.read(65537)
                 if response.status!=200 or len(data)>65536:
