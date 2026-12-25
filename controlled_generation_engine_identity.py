@@ -13,7 +13,15 @@ def bind_generation_target(layout, launch, *, approved=False):
         raise ValueError("INVALID_PID")
     import psutil
     process=psutil.Process(pid)
-    started=process.create_time()
+    started=launch.get("process_create_time")
+    configuration=launch.get("configuration")
+    descriptor=launch.get("handoff_descriptor")
+    if type(started) not in (int,float) or started<=0 or process.create_time()!=started:
+        raise ValueError("STARTUP_IDENTITY_MISMATCH")
+    if not isinstance(configuration,str) or not Path(configuration).is_absolute() or Path(configuration).name!="extra_model_paths.yaml":
+        raise ValueError("CONFIGURATION_REQUIRED")
+    if type(descriptor) is not int or descriptor<3:
+        raise ValueError("DESCRIPTOR_REQUIRED")
     source=Path(layout["source"]).resolve(strict=True)
     packages=layout["site_packages"]
     entry=Path(__file__).resolve().with_name("controlled_generation_engine_entry.py")
@@ -24,8 +32,7 @@ def bind_generation_target(layout, launch, *, approved=False):
                 and Path(current.cwd()).resolve(strict=True)==source
                 and len(argv)==7 and Path(argv[0]).resolve()==Path(sys.executable).resolve()
                 and argv[1:5]==["-B",str(entry),"--approved-single-generation-start",packages]
-                and Path(argv[5]).name=="extra_model_paths.yaml"
-                and argv[6].isascii() and argv[6].isdigit() and int(argv[6])>=3)
+                and argv[5]==configuration and argv[6]==str(descriptor))
     if not matches():
         raise ValueError("PROCESS_MISMATCH")
     def verify():
