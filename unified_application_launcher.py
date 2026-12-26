@@ -79,6 +79,8 @@ def reuse_cpu_studio(pid, source, *, approved=False):
             if (data.get("read_only") is not True or data.get("mock_only") is not True
                     or any(data.get(k) is not False for k in locks)):
                 raise ValueError("Safety locks")
+        if any(state.get(k) is not False for k in ("app_ready", "identity_verified", "recovery_allowed", "execution_ready")):
+            raise ValueError("Recovery safety locks")
         if state.get("status") != "CPU_PREVIEW_ONLY" or state.get("next_action") != "KEEP_EXISTING_PREVIEW":
             raise ValueError("CPU state")
         if b"Recovery status" not in get("/studio") or not identity():
